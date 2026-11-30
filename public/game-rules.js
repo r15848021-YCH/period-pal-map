@@ -32,10 +32,12 @@ export function merge(a={},b={}){
     days:[...new Set([...(a.days||[]),...(b.days||[])])].filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort().slice(-60)};
 }
 
-// 今日一題：依台北日期輪流出闖關題庫裡的題目，網頁與 LINE Bot 同一天出同一題
+// 今日一題：依台北日期輪流出每日一題專用題庫（game.daily，30 題約一個月輪一次），網頁與 LINE Bot 同一天出同一題
+// 沒有 daily 題庫時退回闖關題庫
 export function taipeiDay(t=Date.now()){return new Date(t+8*3600e3).toISOString().slice(0,10)}
+export const dailyPool=game=>game.daily?.length?game.daily:game.levels.flatMap(l=>l.qs);
 export function dailyQuestion(game,day=taipeiDay()){
-  const all=game.levels.flatMap(l=>l.qs);
+  const all=dailyPool(game);
   const n=Math.floor(Date.parse(day+"T00:00:00Z")/864e5);
   return all[((n%all.length)+all.length)%all.length];
 }
