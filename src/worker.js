@@ -13,7 +13,7 @@
 import LOCS from "../public/locs.json";
 import GAME from "../public/game.json";
 import {LEVEL,KINDS,COOLDOWN_MIN,MIN,status,ago} from "../public/rules.js";
-import {BADGES,merge,taipeiDay,dailyQuestion} from "../public/game-rules.js";
+import {BADGES,merge,taipeiDay,dailyQuestion,dailyPool} from "../public/game-rules.js";
 import {weeklySummary,supplyStats,gameStats as agentGameStats} from "./agent.js";
 
 const WINDOW_D=7;
@@ -206,7 +206,7 @@ function quizMessage(q){
     {items:q.opts.map((o,i)=>({type:"action",action:{type:"postback",label:ABCD[i],data:"quiz="+q.id+"&a="+i,displayText:ABCD[i]+". "+o.slice(0,280)}}))});
 }
 async function answerQuiz(env,ev,id,a,origin){
-  const q=GAME.levels.flatMap(l=>l.qs).find(x=>x.id===id);
+  const q=[...dailyPool(GAME),...GAME.levels.flatMap(l=>l.qs)].find(x=>x.id===id);
   if(!q)return text("找不到這一題，傳「今日一題」再試一次。");
   let streak="";
   if(ev.source?.userId&&id===dailyQuestion(GAME).id){
