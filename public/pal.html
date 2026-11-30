@@ -415,13 +415,6 @@ function qparam(k){
   return q.get(k)||(st?new URLSearchParams(st.slice(st.indexOf("?")+1)).get(k):null);
 }
 const queryTab=()=>qparam("tab");
-// 獨立遊戲網址 /game：同一份頁面，只顯示「遊戲」和「徽章」，不含經期、心情紀錄與地圖（網址由 Worker 對應到這個檔案）
-const GAME_ONLY=/\/game\/?$/.test(location.pathname);
-if(GAME_ONLY){
-  for(const t of ["today","cycle","mood","map"])document.getElementById("tab-"+t).hidden=true;
-  document.querySelector(".brand h1").textContent="好朋友 Pal 科普遊戲";
-  document.querySelector(".brand span").textContent="月經知識闖關・迷思破解・難度挑戰";
-}
 // 朋友分享的挑戰連結：?tab=myth&vs=8&n=小橘 → 打開那一關時先顯示「○○ 答對 8 題，換你挑戰」
 const CH=(()=>{const t=qparam("tab"),v=qparam("vs");if(!t||!/^\d{1,2}$/.test(v||""))return null;
   return{tab:t,score:+v,name:(qparam("n")||"").replace(/\s+/g," ").trim().slice(0,12)||"你的朋友",seen:false}})();
@@ -916,6 +909,13 @@ function viewBadges(){
 }
 
 // ===== 路由 =====
+// 獨立遊戲網址 /game：同一份頁面，只顯示「遊戲」和「徽章」，不含經期、心情紀錄與地圖（網址由 Worker 對應到這個檔案）
+const GAME_ONLY=/\/game\/?$/.test(location.pathname);
+if(GAME_ONLY){
+  for(const t of ["today","cycle","mood","map"])document.getElementById("tab-"+t).hidden=true;
+  document.querySelector(".brand h1").textContent="好朋友 Pal 科普遊戲";
+  document.querySelector(".brand span").textContent="月經知識闖關・迷思破解・難度挑戰";
+}
 const TABS=GAME_ONLY?["game","badges"]:["today","cycle","mood","map","game","badges"];
 async function route(){
   const hs=location.hash.slice(1)||TABS[0];
