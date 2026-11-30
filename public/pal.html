@@ -415,6 +415,13 @@ function qparam(k){
   return q.get(k)||(st?new URLSearchParams(st.slice(st.indexOf("?")+1)).get(k):null);
 }
 const queryTab=()=>qparam("tab");
+// 獨立遊戲網址 /game：同一份頁面，只顯示「遊戲」和「徽章」，不含經期、心情紀錄與地圖（網址由 Worker 對應到這個檔案）
+const GAME_ONLY=/\/game\/?$/.test(location.pathname);
+if(GAME_ONLY){
+  for(const t of ["today","cycle","mood","map"])document.getElementById("tab-"+t).hidden=true;
+  document.querySelector(".brand h1").textContent="好朋友 Pal 科普遊戲";
+  document.querySelector(".brand span").textContent="月經知識闖關・迷思破解・難度挑戰";
+}
 // 朋友分享的挑戰連結：?tab=myth&vs=8&n=小橘 → 打開那一關時先顯示「○○ 答對 8 題，換你挑戰」
 const CH=(()=>{const t=qparam("tab"),v=qparam("vs");if(!t||!/^\d{1,2}$/.test(v||""))return null;
   return{tab:t,score:+v,name:(qparam("n")||"").replace(/\s+/g," ").trim().slice(0,12)||"你的朋友",seen:false}})();
@@ -909,10 +916,11 @@ function viewBadges(){
 }
 
 // ===== 路由 =====
-const TABS=["today","cycle","mood","map","game","badges"];
+const TABS=GAME_ONLY?["game","badges"]:["today","cycle","mood","map","game","badges"];
 async function route(){
-  const hs=location.hash.slice(1)||"today";
-  const tab=hs.startsWith("r-")?"map":["daily","sim","myth"].includes(hs)||hs.startsWith("lv-")||hs.startsWith("tr-")?"game":TABS.includes(hs)?hs:"today";
+  const hs=location.hash.slice(1)||TABS[0];
+  if(GAME_ONLY&&(hs.startsWith("r-")||["today","cycle","mood","map"].includes(hs))){location.replace("/pal#"+hs);return}
+  const tab=hs.startsWith("r-")?"map":["daily","sim","myth"].includes(hs)||hs.startsWith("lv-")||hs.startsWith("tr-")?"game":TABS.includes(hs)?hs:TABS[0];
   for(const t of TABS){const a=document.getElementById("tab-"+t);if(t===tab)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
   if(LIVE&&(tab==="map"||tab==="today")&&Date.now()-loadedAt>30e3){
     if(!loadedAt)show(h("p",{class:"note",style:"margin-top:24px"},"載入中…"));
@@ -929,7 +937,8 @@ async function route(){
 }
 tabFromQuery();
 addEventListener("hashchange",()=>{route();scrollTo(0,0)});route();
-initLiff().then(()=>{
+// 獨立遊戲頁不接 LINE（LIFF 只認 /pal），分享出去的連結也會是 /game
+(GAME_ONLY?Promise.resolve():initLiff()).then(()=>{
   const t=queryTab(), cur=location.hash.slice(1);
   if(t&&(TABS.includes(t)||/^(daily|sim|myth|lv-\w+|tr-\w+)$/.test(t))&&(!cur||cur==="today")&&t!=="today")location.hash="#"+t;
   else if(cur==="badges")route(); // 同步完更新徽章頁
