@@ -182,6 +182,11 @@ textarea.memo{font:inherit;width:100%;min-height:64px;padding:10px 12px;border-r
 .fb{margin-top:14px;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
 .fb b{display:block;margin-bottom:4px}
 .fb.ok b{color:var(--ok)} .fb.no b{color:var(--out)}
+.fb .ref{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
+.chat{margin-top:16px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--line);display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.qimg{display:block;width:100%;height:auto;margin-top:16px;border-radius:12px;border:1px solid var(--line)}
+.chat .who{font-size:12px;color:var(--muted);font-weight:700}
+.chat .bub{margin:0;max-width:88%;padding:9px 13px;border-radius:4px 16px 16px 16px;background:var(--accent-soft);font-size:16px;text-wrap:pretty}
 .myth{margin-top:16px;padding:28px 20px;border-radius:16px;background:var(--surface);border:1px solid var(--line);font-size:20px;font-weight:700;text-align:center;min-height:140px;display:grid;place-items:center;text-wrap:balance}
 .tf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .tf button{font:inherit;font-size:18px;font-weight:700;padding:14px;border-radius:12px;border:2px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
@@ -192,6 +197,9 @@ textarea.memo{font:inherit;width:100%;min-height:64px;padding:10px 12px;border-r
 .end{margin-top:24px;text-align:center}
 .end .big{font-size:48px;line-height:1.1}
 .end h3{margin:8px 0 4px;font-size:22px}
+.share{margin-top:8px}
+.scard{display:block;width:100%;max-width:360px;height:auto;margin:0 auto;border-radius:12px;border:1px solid var(--line)}
+.nick{display:block;width:100%;margin-top:6px;font:inherit;font-weight:400;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg)}
 .badges{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
 .bdg{padding:14px 6px;border-radius:12px;background:var(--surface);border:1px solid var(--line);text-align:center;min-width:0}
 .bdg .bi{font-size:30px;line-height:1.2}
@@ -677,7 +685,7 @@ function viewGame(){
     h("div",{class:"lvlist"},...lv.map((l,i)=>{const locked=i>0&&!GP.done[lv[i-1].id]&&!GP.done[l.id];
       return gcard("#lv-"+l.id,locked?"🔒":BADGES.find(b=>b.id===l.id).icon,"第 "+(i+1)+" 關・"+l.name,locked?"先通過上一關就能解鎖":l.intro,GP.done[l.id]?"✓ "+GP.best[l.id]+"/"+l.qs.length:null,locked)})),
     h("h2",{class:"sec"},"難度挑戰"),
-    h("p",{class:"note",style:"margin:-4px 0 10px"},"選一個適合你的主題，每題答完都有解說。"),
+    h("p",{class:"note",style:"margin:-4px 0 10px"},"選一個適合你的主題，每題答完都有解說。玩完可以存一張戰績卡。"),
     h("div",{class:"lvlist"},...GAME.tracks.map(t=>gcard("#tr-"+t.id,t.icon,t.level+"・"+t.name,t.intro,GP.done[t.id]?"✓ "+GP.best[t.id]+"/"+t.qs.length:null))),
     h("h2",{class:"sec"},"更多玩法"),
     h("div",{class:"lvlist"},
@@ -694,13 +702,17 @@ function quizRun(qs,{title,onEnd}){
     const opts=q.opts.map((o,j)=>h("button",{class:"opt",onclick:()=>{
       opts.forEach((b,k)=>{b.disabled=true;if(k===q.a)b.classList.add("right");else if(k===j)b.classList.add("wrong")});
       if(j===q.a)score++;
-      fb.replaceChildren(h("div",{class:"fb "+(j===q.a?"ok":"no"),role:"status"},h("b",{},j===q.a?"答對了！":"答案是 "+ABCD[q.a]),q.why),
+      fb.replaceChildren(h("div",{class:"fb "+(j===q.a?"ok":"no"),role:"status"},h("b",{},j===q.a?"答對了！":"答案是 "+ABCD[q.a]),q.why,q.ref?h("small",{class:"ref"},"出處："+q.ref):null),
         h("button",{class:"submit",onclick:()=>{i++;i<qs.length?step():onEnd(score)}},i<qs.length-1?"下一題":"看結果"));
       fb.querySelector(".submit").focus();
     }},h("span",{class:"k"},ABCD[j]),h("span",{},o)));
     show(
       h("div",{class:"prog"},h("span",{},title),h("span",{},(i+1)+" / "+qs.length)),
       h("div",{class:"pbar"},h("i",{style:"width:"+i/qs.length*100+"%"})),
+      // 對話情境題：先顯示對方傳來的訊息，再問「你會怎麼回？」
+      q.chat?h("div",{class:"chat","aria-label":q.chat.who+"傳來的訊息"},h("span",{class:"who"},q.chat.who),...q.chat.msgs.map(m=>h("p",{class:"bub"},m))):null,
+      // 圖片題：題目附插圖（public/img/），alt 寫清楚圖上的資訊，看不到圖也能作答
+      q.img?h("img",{class:"qimg",src:q.img.src,alt:q.img.alt}):null,
       h("p",{class:"qtext"},q.q),h("div",{class:"stack"},...opts),fb);
   }
   step();
@@ -712,27 +724,31 @@ function endScreen(icon,title,msg,...extra){
 function viewLevel(id){
   const lv=GAME.levels, i=lv.findIndex(l=>l.id===id), l=lv[i];
   if(!l){location.hash="#game";return}
+  const title="第 "+(i+1)+" 關・"+l.name, tab="lv-"+id;
   if(i>0&&!GP.done[lv[i-1].id]&&!GP.done[id]){location.hash="#game";return}
-  quizRun(l.qs,{title:"第 "+(i+1)+" 關・"+l.name,onEnd:score=>{
+  quizRun(l.qs,{title,onEnd:score=>{
     const pass=score>=PASS, first=pass&&!GP.done[id];
     saveG({best:{[id]:score},done:pass?{[id]:true}:{}});
     const b=BADGES.find(x=>x.id===id), nx=lv[i+1];
     endScreen(pass?b.icon:"💪",pass?(first?"過關！拿到「"+b.name+"」徽章":"過關！"):"差一點",
       "答對 "+score+" / "+l.qs.length+" 題"+(pass?"。":"，答對 "+PASS+" 題就能過關，再試一次吧。"),
-      pass&&nx?h("p",{style:"text-align:center"},h("a",{class:"link",href:"#lv-"+nx.id},"下一關：「"+nx.name+"」 →")):null);
+      pass&&nx?h("p",{style:"text-align:center"},h("a",{class:"link",href:"#lv-"+nx.id},"下一關：「"+nx.name+"」 →")):null,
+      resultShare({tab,title,score,total:l.qs.length,icon:pass?b.icon:"💪"}));
   }});
 }
 // 難度挑戰：不用解鎖，直接選主題
 function viewTrack(id){
   const t=GAME.tracks.find(x=>x.id===id);
   if(!t){location.hash="#game";return}
-  quizRun(t.qs,{title:t.level+"・"+t.name,onEnd:score=>{
+  const title=t.level+"・"+t.name, tab="tr-"+id;
+  quizRun(t.qs,{title,onEnd:score=>{
     const pass=score>=t.pass, first=pass&&!GP.done[id];
     saveG({best:{[id]:score},done:pass?{[id]:true}:{}});
     const b=BADGES.find(x=>x.id===id), others=GAME.tracks.filter(x=>x.id!==id&&!GP.done[x.id]);
     endScreen(pass?b.icon:"💪",pass?(first?"過關！拿到「"+b.name+"」徽章":"過關！"):"差一點",
       "答對 "+score+" / "+t.qs.length+" 題"+(pass?"。":"，答對 "+t.pass+" 題就能過關，再試一次吧。"),
-      pass&&others.length?h("p",{style:"text-align:center"},h("a",{class:"link",href:"#tr-"+others[0].id},"挑戰下一個主題：「"+others[0].name+"」 →")):null);
+      pass&&others.length?h("p",{style:"text-align:center"},h("a",{class:"link",href:"#tr-"+others[0].id},"挑戰下一個主題：「"+others[0].name+"」 →")):null,
+      resultShare({tab,title,score,total:t.qs.length,icon:pass?b.icon:"💪"}));
   }});
 }
 function viewDaily(){
@@ -749,7 +765,7 @@ function viewMyth(){
     const m=ms[i], fb=h("div",{});
     const pick=v=>{
       btns.forEach(b=>b.disabled=true);const ok=v===m.truth;if(ok)score++;
-      fb.replaceChildren(h("div",{class:"fb "+(ok?"ok":"no"),role:"status"},h("b",{},(ok?"答對了！":"答錯了，")+"這是"+(m.truth?"真的":"迷思")),m.why),
+      fb.replaceChildren(h("div",{class:"fb "+(ok?"ok":"no"),role:"status"},h("b",{},(ok?"答對了！":"答錯了，")+"這是"+(m.truth?"真的":"迷思")),m.why,m.ref?h("small",{class:"ref"},"出處："+m.ref):null),
         h("button",{class:"submit",onclick:()=>{i++;i<ms.length?step():done()}},i<ms.length-1?"下一張":"看結果"));
       fb.querySelector(".submit").focus();
     };
@@ -761,10 +777,12 @@ function viewMyth(){
   function done(){
     const first=score>=ms.length&&!(GP.myth>=ms.length);
     saveG({myth:score});
+    const icon=score>=ms.length?"🔍":"🧠";
     const msg="我在「好朋友 Pal」迷思是真是假答對 "+score+" / "+ms.length+" 題，你分得出來嗎？";
     const share=h("button",{class:"btn primary",onclick:()=>shareText(msg+" "+shareUrl("myth"),share)},"分享給朋友挑戰");
-    endScreen(score>=ms.length?"🔍":"🧠",first?"全對！拿到「迷思破解王」徽章":"答對 "+score+" / "+ms.length+" 題",
-      score>=ms.length?"這些迷思都難不倒你。":"全部答對就能拿到「迷思破解王」徽章。",h("div",{class:"btnrow",style:"justify-content:center"},share));
+    endScreen(icon,first?"全對！拿到「迷思破解王」徽章":"答對 "+score+" / "+ms.length+" 題",
+      score>=ms.length?"這些迷思都難不倒你。":"全部答對就能拿到「迷思破解王」徽章。",h("div",{class:"btnrow",style:"justify-content:center"},share),
+      resultShare({tab:"myth",title:"迷思是真是假",score,total:ms.length,icon}));
   }
   step();
 }
@@ -776,6 +794,54 @@ async function shareText(t,btn){
     if(navigator.share){await navigator.share({text:t});return}
     await navigator.clipboard.writeText(t);btn.textContent="已複製，貼給朋友吧";
   }catch(e){}
+}
+
+// ===== 戰績卡與朋友比對 =====
+const RANKS=[[1,"好朋友大師"],[.8,"可靠的好朋友"],[.5,"好朋友見習生"],[0,"好朋友新手"]];
+const rankOf=(s,t)=>RANKS.find(([p])=>s/t>=p)[1];
+const NKEY="pal-nick-v1";
+function nick(){try{return localStorage.getItem(NKEY)||""}catch(e){return""}}
+// 畫一張 1080×1350 的戰績卡（IG 貼文／限動、LINE 傳圖都適用），固定淺色，不跟深色模式
+async function drawCard({title,score,total,icon,name}){
+  try{await Promise.all(["900 64px 'Noto Sans TC'","500 32px 'Noto Sans TC'"].map(f=>document.fonts.load(f,"好朋友戰績")))}catch(e){}
+  const W=1080,H=1350,c=document.createElement("canvas");c.width=W;c.height=H;
+  const x=c.getContext("2d"),F="'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif";
+  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#f5e6ef");g.addColorStop(1,"#fbeed8");
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  const card=(px,py,pw,ph,r,fill)=>{x.beginPath();x.roundRect(px,py,pw,ph,r);x.fillStyle=fill;x.fill()};
+  card(60,60,W-120,H-120,48,"#ffffff");
+  x.textAlign="center";x.textBaseline="alphabetic";
+  const t=(s,y,size,w,col)=>{x.font=w+" "+size+"px "+F;x.fillStyle=col;x.fillText(s,W/2,y,W-200)};
+  card(60,60,W-120,150,48,"#8a2f62");x.fillRect(60,150,W-120,60);
+  t("好朋友 Pal・科普挑戰",150,48,900,"#ffffff");
+  const d=new Date(),roc=(d.getFullYear()-1911)+"."+String(d.getMonth()+1).padStart(2,"0")+"."+String(d.getDate()).padStart(2,"0");
+  x.font="500 26px 'IBM Plex Mono',ui-monospace,monospace";x.fillStyle="#6c6375";x.fillText("戰績核發 "+roc,W/2,270);
+  x.font="140px "+F;x.fillStyle="#231c2b";x.fillText(icon,W/2,440);
+  t("「"+title+"」",540,48,700,"#231c2b");
+  t(score+" / "+total,690,150,900,"#8a2f62");
+  t("答對題數",780,30,500,"#6c6375");
+  card(240,810,W-480,90,45,"#f5e6ef");t(rankOf(score,total),872,44,900,"#8a2f62");
+  t((name?name+" 的":"我的")+"科普戰績",1000,40,700,"#231c2b");
+  t("在 LINE 打開好朋友 Pal → 科普遊戲",1080,30,500,"#6c6375");
+  t("內容整理自國民健康署等公開衛教資料",1230,24,500,"#a99aa8");
+  return c;
+}
+function resultShare({tab,title,score,total,icon}){
+  const img=h("img",{class:"scard",alt:"戰績卡：「"+title+"」答對 "+score+" / "+total+" 題，"+rankOf(score,total),width:"1080",height:"1350"});
+  const inp=h("input",{class:"nick",type:"text",maxlength:"12",placeholder:"你的暱稱（選填）","aria-label":"戰績卡上顯示的暱稱（選填）",value:nick()});
+  let canvas=null,ver=0;
+  const redraw=async()=>{const my=++ver,c=await drawCard({title,score,total,icon,name:inp.value.trim()});if(my!==ver)return;canvas=c;img.src=c.toDataURL("image/png")};
+  inp.addEventListener("input",()=>{try{localStorage.setItem(NKEY,inp.value.trim())}catch(e){}redraw()});
+  redraw();
+  const save=h("button",{class:"btn primary",onclick:async()=>{
+    if(!canvas)return;
+    const blob=await new Promise(r=>canvas.toBlob(r,"image/png")),file=new File([blob],"好朋友Pal戰績.png",{type:"image/png"});
+    try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return}}catch(e){if(e.name==="AbortError")return}
+    const a=h("a",{href:URL.createObjectURL(blob),download:file.name});document.body.append(a);a.click();a.remove();
+  }},"存成圖片");
+  return h("div",{class:"share"},h("h2",{class:"sec"},"我的戰績卡"),img,h("p",{class:"note",style:"text-align:center"},"手機長按圖片也可以儲存"),
+    h("label",{class:"lbl",style:"display:block"},"卡片上的暱稱",inp),
+    h("div",{class:"btnrow",style:"justify-content:center"},save));
 }
 function viewSim(){
   const sc=GAME.sim;let i=0,good=0;
@@ -794,7 +860,8 @@ function viewSim(){
   }
   function done(){
     const first=!(GP.sim>=0);saveG({sim:good});
-    endScreen("📅",first?"拿到「陪小月過一個月」徽章":"完成模擬","這個月你做了 "+good+" / "+sc.length+" 個好選擇。"+(good<sc.length?"想拿滿分可以再玩一次。":"小月很幸運有你陪她！"));
+    endScreen("📅",first?"拿到「陪小月過一個月」徽章":"完成模擬","這個月你做了 "+good+" / "+sc.length+" 個好選擇。"+(good<sc.length?"想拿滿分可以再玩一次。":"小月很幸運有你陪她！"),
+      resultShare({tab:"sim",title:"一個月模擬",score:good,total:sc.length,icon:"📅"}));
   }
   step();
 }
@@ -808,10 +875,18 @@ function viewBadges(){
 }
 
 // ===== 路由 =====
-const TABS=["today","cycle","mood","map","game","badges"];
+// 獨立遊戲網址 /game：同一份頁面，只顯示「遊戲」和「徽章」，不含經期、心情紀錄與地圖（網址由 Worker 對應到這個檔案）
+const GAME_ONLY=/\/game\/?$/.test(location.pathname);
+if(GAME_ONLY){
+  for(const t of ["today","cycle","mood","map"])document.getElementById("tab-"+t).hidden=true;
+  document.querySelector(".brand h1").textContent="好朋友 Pal 科普遊戲";
+  document.querySelector(".brand span").textContent="月經知識闖關・迷思破解・難度挑戰";
+}
+const TABS=GAME_ONLY?["game","badges"]:["today","cycle","mood","map","game","badges"];
 async function route(){
-  const hs=location.hash.slice(1)||"today";
-  const tab=hs.startsWith("r-")?"map":["daily","sim","myth"].includes(hs)||hs.startsWith("lv-")||hs.startsWith("tr-")?"game":TABS.includes(hs)?hs:"today";
+  const hs=location.hash.slice(1)||TABS[0];
+  if(GAME_ONLY&&(hs.startsWith("r-")||["today","cycle","mood","map"].includes(hs))){location.replace("/pal#"+hs);return}
+  const tab=hs.startsWith("r-")?"map":["daily","sim","myth"].includes(hs)||hs.startsWith("lv-")||hs.startsWith("tr-")?"game":TABS.includes(hs)?hs:TABS[0];
   for(const t of TABS){const a=document.getElementById("tab-"+t);if(t===tab)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
   if(LIVE&&(tab==="map"||tab==="today")&&Date.now()-loadedAt>30e3){
     if(!loadedAt)show(h("p",{class:"note",style:"margin-top:24px"},"載入中…"));
@@ -828,7 +903,8 @@ async function route(){
 }
 tabFromQuery();
 addEventListener("hashchange",()=>{route();scrollTo(0,0)});route();
-initLiff().then(()=>{
+// 獨立遊戲頁不接 LINE（LIFF 只認 /pal），分享出去的連結也會是 /game
+(GAME_ONLY?Promise.resolve():initLiff()).then(()=>{
   const t=queryTab(), cur=location.hash.slice(1);
   if(t&&TABS.includes(t)&&(!cur||cur==="today")&&t!=="today")location.hash="#"+t;
   else if(cur==="badges")route(); // 同步完更新徽章頁

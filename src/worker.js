@@ -8,6 +8,7 @@
 // - /api/game-stats   遊戲統計（需 ?key=ADMIN_KEY）：玩家數與各徽章人數，給成效指標用
 // - /api/agent/weekly 手動跑一次每週摘要 Agent（需 ?key=ADMIN_KEY；加 &push=0 只看結果、不推播）
 // - /api/agent/stats  只看 Agent 會讀到的統計，不呼叫 AI（需 ?key=ADMIN_KEY）
+// - /game            科普遊戲獨立網址：用 pal.html，只顯示遊戲與徽章，並換上分享預覽用的標題與說明
 // - scheduled         每週一 09:00（台北）自動跑每週摘要 Agent，見 wrangler.toml 的 [triggers]
 import LOCS from "../public/locs.json";
 import GAME from "../public/game.json";
@@ -34,6 +35,7 @@ export default {
     if(p==="/api/agent/weekly"&&req.method==="GET")return adminOnly(url,env,async()=>json(await weeklySummary(env,{push:url.searchParams.get("push")!=="0"})));
     if(p==="/api/agent/stats"&&req.method==="GET")return adminOnly(url,env,async()=>json({supply:await supplyStats(env),game:await agentGameStats(env)}));
     if(p.startsWith("/api/"))return json({error:"not found"},404);
+    if(p==="/game"||p==="/game/")return gamePage(req,env);
     return env.ASSETS.fetch(req);
   },
   async scheduled(event,env,ctx){
@@ -41,6 +43,18 @@ export default {
   }
 };
 
+// 科普遊戲獨立頁：內容和 /pal 是同一個檔案（頁面看網址只顯示遊戲），這裡換掉標題、加上 LINE／IG／FB 分享預覽用的說明
+const GAME_TITLE="好朋友 Pal 科普遊戲：你真的懂月經嗎？";
+const GAME_DESC="月經知識闖關、迷思是真是假、三種難度挑戰。免登入，答完每題都有解說和出處。";
+async function gamePage(req,env){
+  const res=await env.ASSETS.fetch(new Request(new URL("/pal",req.url),req));
+  if(!res.ok)return res;
+  const url=new URL(req.url), tag=(k,v,attr="property")=>`<meta ${attr}="${k}" content="${v}">`;
+  return new HTMLRewriter()
+    .on("title",{element(e){e.setInnerContent(GAME_TITLE)}})
+    .on("head",{element(e){e.append([tag("description",GAME_DESC,"name"),tag("og:type","website"),tag("og:title",GAME_TITLE),tag("og:description",GAME_DESC),tag("og:url",url.origin+"/game"),tag("og:locale","zh_TW"),tag("twitter:card","summary","name")].join(""),{html:true})}})
+    .transform(res);
+}
 function adminOnly(url,env,fn){
   if(!env.ADMIN_KEY||url.searchParams.get("key")!==env.ADMIN_KEY)return json({error:"需要正確的 key"},401);
   return fn();

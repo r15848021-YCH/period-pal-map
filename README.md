@@ -131,6 +131,7 @@ npm run dev
 ## 網址格式
 
 - 即時總覽：`https://<你的網址>/`
+- 科普遊戲（獨立網址，可公開分享，不含經期與心情紀錄）：`https://<你的網址>/game`
 - 某個點的回報頁（QR Code 內容）：`https://<你的網址>/#r-cph-6f`
 - 產生所有 QR Code：`https://<你的網址>/#qr`
 - 下載全部回報（給系辦與評鑑，Excel 可開）：`https://<你的網址>/api/export.csv?key=<ADMIN_KEY>`
