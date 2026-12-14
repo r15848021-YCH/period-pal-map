@@ -10,7 +10,7 @@ export function areaPicker(sites,value,onchange){
   const group=(k,t)=>{const xs=sites.filter(s=>s.campus===k);return h("optgroup",{label:t},opt("campus:"+k,"整區："+t),
     ...xs.map(s=>opt("site:"+s.id,s.name+"・"+s.where.replace(/（.*?）/g,"").split(/[，、]/)[0])))};
   const sel=h("select",{id:"sm-area-sel",onchange:e=>onchange(e.target.value)},opt("all","全部站點"),
-    group("med","醫學院區（公衛・醫圖・基醫）"),group("main","校總區（各大教學館）"));
+    group("med","醫學院區（公衛・醫圖・基醫）"),group("main","校總區・性工坊交換站（各大教學館）"));
   return h("div",{class:"sm-area"},h("label",{for:"sm-area-sel"},"選擇區域"),h("div",{class:"sm-area-box"},sel));
 }
 export function inArea(site,value){
