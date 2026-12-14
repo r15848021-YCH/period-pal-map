@@ -3,7 +3,20 @@
 // 地圖載不出來（網路擋掉、舊手機）時，頁面上的文字清單照樣能用。
 const ML="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl";
 const STYLE={light:"https://tiles.openfreemap.org/styles/positron",dark:"https://tiles.openfreemap.org/styles/dark"};
-export const CAMPUS={all:"全部站點",main:"校總區",med:"醫學院區"};
+export const CAMPUS={all:"全部站點",med:"醫學院區",main:"校總區"};
+// 區域下拉選單：先選區域（醫學院區／校總區），也可以直接選某一棟。值是 "all"、"campus:med" 或 "site:<id>"
+export function areaPicker(sites,value,onchange){
+  const opt=(v,t)=>h("option",{value:v,selected:v===value?"":null},t);
+  const group=(k,t)=>{const xs=sites.filter(s=>s.campus===k);return h("optgroup",{label:t},opt("campus:"+k,"整區："+t),
+    ...xs.map(s=>opt("site:"+s.id,s.name+"・"+s.where.replace(/（.*?）/g,"").split(/[，、]/)[0])))};
+  const sel=h("select",{id:"sm-area-sel",onchange:e=>onchange(e.target.value)},opt("all","全部站點"),
+    group("med","醫學院區（公衛・醫圖・基醫）"),group("main","校總區（各大教學館）"));
+  return h("div",{class:"sm-area"},h("label",{for:"sm-area-sel"},"選擇區域"),h("div",{class:"sm-area-box"},sel));
+}
+export function inArea(site,value){
+  if(value==="all")return true;const[k,v]=value.split(":");
+  return k==="campus"?site.campus===v:site.id===v;
+}
 const PITCH=50;
 
 function h(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(v==null)continue;if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}for(const k of kids.flat())if(k!=null)e.append(k);return e}
@@ -116,7 +129,8 @@ export function createSiteMap(sites,{status,onPick}){
     map.on("error",e=>{if(!map.loaded()&&/style|fetch/i.test(String(e?.error?.message))){msg.textContent="地圖暫時載入不了，請改看下面的文字清單。";msg.hidden=false}});
     map.on("rotate",()=>ctrls.querySelector(".sm-compass").style.transform="rotate("+(-map.getBearing())+"deg)");
     map.on("click",()=>select(null));
-    map.once("load",()=>{try{chinese()}catch(e){}try{add3d(dark)}catch(e){}msg.hidden=true;view(campus,false)});
+    map.once("load",()=>{try{chinese()}catch(e){}try{add3d(dark)}catch(e){}msg.hidden=true;view(campus,false);
+      const s=sites.find(x=>x.id===selected);if(s)map.jumpTo({center:[s.lng,s.lat],zoom:17.5,offset:[0,40]})});
     paint();
   }
   return{el,attach,paint,view,select,

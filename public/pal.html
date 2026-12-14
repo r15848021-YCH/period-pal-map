@@ -12,30 +12,30 @@ html{-webkit-text-size-adjust:100%}body{margin:0}[hidden]{display:none!important
 /* Layout: phone-first single column for the LINE in-app browser (LIFF); hash views 今天 / 經期 / 心情 / 地圖 / 遊戲 / 徽章
    under a sticky tab bar. 合併方案 A（補給地圖）與方案 B（經期・心情），再加上科普遊戲。 */
 :root{
-  --bg:#f6f4f7; --surface:#ffffff; --fg:#231c2b; --muted:#6c6375; --line:#e3dde8;
-  --accent:#8a2f62; --accent-ink:#ffffff; --accent-soft:#f5e6ef;
+  --bg:#fff6f8; --surface:#ffffff; --fg:#2b1d23; --muted:#6e5a62; --line:#f3dde4;
+  --accent:#c2386f; --accent-ink:#ffffff; --accent-soft:#fde4ec;
   --ok:#1f7a4d; --ok-soft:#e1f2e8; --low:#a35d00; --low-soft:#fbeed8; --out:#b3261e; --out-soft:#fbe3e1;
   --unk:#5d6470; --unk-soft:#eceef1;
   --pre:#b7791f; --pre-soft:#fbf0dc;
-  --m1:#4f5d8f; --m2:#8077ad; --m3:#a99aa8; --m4:#cf7fa5; --m5:#a8336f;
+  --m1:#4f5d8f; --m2:#8a9bb8; --m3:#b3a1a7; --m4:#e58aae; --m5:#b8336a;
   --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#17131b; --surface:#221c28; --fg:#f1ebf4; --muted:#a79daf; --line:#372e3e;
-  --accent:#e889bb; --accent-ink:#2a0e1d; --accent-soft:#3a2231;
+  --bg:#1d1417; --surface:#2a1d22; --fg:#f9edf1; --muted:#bda5ad; --line:#432d35;
+  --accent:#ff9ec0; --accent-ink:#3a0f20; --accent-soft:#4a2433;
   --ok:#6fd39c; --ok-soft:#173326; --low:#f2b25a; --low-soft:#3a2a12; --out:#ff8a80; --out-soft:#3d1a18;
   --unk:#b4bac4; --unk-soft:#2a2b31;
   --pre:#f0b964; --pre-soft:#3a2c15;
-  --m1:#8d9bd0; --m2:#ada4dc; --m3:#c4b6c3; --m4:#ee9fc4; --m5:#ff7fb9; color-scheme:dark}}
+  --m1:#8d9bd0; --m2:#a9b8d6; --m3:#cdb8bf; --m4:#ffa8c8; --m5:#ff7fb9; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#17131b; --surface:#221c28; --fg:#f1ebf4; --muted:#a79daf; --line:#372e3e;
-  --accent:#e889bb; --accent-ink:#2a0e1d; --accent-soft:#3a2231;
+  --bg:#1d1417; --surface:#2a1d22; --fg:#f9edf1; --muted:#bda5ad; --line:#432d35;
+  --accent:#ff9ec0; --accent-ink:#3a0f20; --accent-soft:#4a2433;
   --ok:#6fd39c; --ok-soft:#173326; --low:#f2b25a; --low-soft:#3a2a12; --out:#ff8a80; --out-soft:#3d1a18;
   --unk:#b4bac4; --unk-soft:#2a2b31;
   --pre:#f0b964; --pre-soft:#3a2c15;
-  --m1:#8d9bd0; --m2:#ada4dc; --m3:#c4b6c3; --m4:#ee9fc4; --m5:#ff7fb9; color-scheme:dark}
+  --m1:#8d9bd0; --m2:#a9b8d6; --m3:#cdb8bf; --m4:#ffa8c8; --m5:#ff7fb9; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.6}
 .wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
@@ -230,7 +230,7 @@ textarea.memo{font:inherit;width:100%;min-height:64px;padding:10px 12px;border-r
 <script type="module">
 import {LEVEL,KINDS,COOLDOWN_MIN,status as rule,ago} from "./rules.js";
 import {PASS,BADGES,earned,merge,taipeiDay,dailyQuestion} from "./game-rules.js";
-import {CAMPUS,siteCard,createSiteMap} from "./sitemap.js";
+import {siteCard,createSiteMap,areaPicker,inArea} from "./sitemap.js";
 // ===== 設定區 =====
 const CONFIG={
   // 回報與遊戲進度 API（Cloudflare Worker，與網頁同一個網站）。留空 = 示範模式，地圖只顯示示範資料
@@ -368,13 +368,9 @@ function insights(ci){
 
 // ===== 補給地圖（與好朋友地圖網頁共用同一個 API 與規則）=====
 function seedMap(){const n=Date.now();return[
-  {loc:"cph-1f",lv:"full",at:n-15*MIN},{loc:"cph-1f",lv:"full",at:n-3*H},
-  {loc:"cph-2f",lv:"empty",at:n-40*MIN},
-  {loc:"cph-3f",lv:"low",at:n-25*MIN},{loc:"cph-3f",lv:"full",at:n-5*H},
-  {loc:"cph-4f",lv:"empty",at:n-20*MIN},{loc:"cph-4f",lv:"full",at:n-35*MIN},
-  {loc:"cph-5f",lv:"full",at:n-9*H},
-  {loc:"cph-6f",lv:"full",at:n-50*MIN},
-  {loc:"cph-7f",lv:"low",at:n-70*MIN}
+  {loc:"cph-6f",lv:"full",at:n-50*MIN},{loc:"cph-6f",lv:"full",at:n-3*H},
+  {loc:"medlib-2f",lv:"low",at:n-25*MIN},
+  {loc:"basicmed-4f",lv:"empty",at:n-20*MIN}
 ].map(r=>({...r,demo:true}))}
 let reports=LIVE?[]:seedMap(), loadedAt=0, loadErr=false;
 let device;try{device=localStorage.getItem(MKEY+"-device")}catch(e){}
@@ -471,7 +467,7 @@ function viewToday(){
   const st=LOCS.map(l=>({l,s:status(l.id)})),avail=st.filter(x=>["full","low"].includes(x.s.key));
   const near=!ci.none&&(ci.inPeriod||(ci.toNext>=0&&ci.toNext<=3)||ci.toNext<0);
   const supply=h("a",{class:"card supply",href:"#map",style:"text-decoration:none;color:inherit"},
-    h("div",{style:"min-width:0"},h("div",{style:"font-weight:700"},near?"快到了，先看看哪裡有":"公衛學院大樓補給點"),
+    h("div",{style:"min-width:0"},h("div",{style:"font-weight:700"},near?"快到了，先看看哪裡有":"醫學院區補給點"),
       h("div",{class:"note",style:"margin:0"},avail.length?"最近有庫存："+avail.sort((a,b)=>a.s.rank-b.s.rank).slice(0,3).map(x=>x.l.bldg).join("、"):"目前沒有回報有庫存的樓層")),
     h("div",{style:"text-align:right;flex:none"},h("b",{},String(avail.length)),h("div",{class:"note",style:"margin:0"},"/ "+LOCS.length+" 點有庫存")));
   // 回顧
@@ -590,7 +586,7 @@ function viewMood(){
 }
 
 // ===== 補給地圖（站點地圖／文字清單／回報）=====
-let filter="all", SM=null;
+let filter="all", area="all", SM=null;
 const pickBox=h("div",{"aria-live":"polite"});
 const avail=s=>s.key==="full"||s.key==="low";
 function flash(el){if(!el)return;el.scrollIntoView({behavior:"smooth",block:"start"});el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),1600)}
@@ -605,9 +601,10 @@ function viewMap(){
   const n=k=>st.filter(x=>k.includes(x.s.key)).length;
   const partners=SITES.filter(s=>!s.locs?.length);
   const listHead=h("h2",{class:"sec",id:"site-list",tabindex:"-1"},"文字清單");
-  const campus=h("div",{class:"sm-campus"},...Object.entries(CAMPUS).map(([k,t])=>h("button",{class:"chipbtn","aria-pressed":String(SM.campus===k),
-    onclick:e=>{SM.view(k);campus.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b===e.currentTarget)))}},t)));
-  const sites=SITES.filter(s=>filter==="all"||!s.locs?.length||s.locs.some(id=>avail(status(id))));
+  const picker=areaPicker(SITES,area,v=>{area=v;const[k,id]=v.split(":");
+    if(k==="site"){SM.view(SITES.find(s=>s.id===id).campus,false);SM.select(id,{fly:true})}else{SM.select(null);SM.view(k==="campus"?id:"all")}
+    viewMap()});
+  const sites=SITES.filter(s=>inArea(s,area)&&(filter==="all"||!s.locs?.length||s.locs.some(id=>avail(status(id)))));
   show(
     reports.some(r=>r.demo)?h("div",{class:"demo"},"地圖目前顯示示範資料。"):null,
     loadErr?h("div",{class:"demo"},"暫時連不上回報資料，畫面可能不是最新的。請稍後重新整理。"):null,
@@ -617,7 +614,7 @@ function viewMap(){
       h("div",{class:"stat"},h("b",{style:"color:var(--unk)"},String(n(["stale","conflict","none"]))),h("small",{},"點待確認"))),
     h("h2",{class:"sec"},"站點地圖"),
     h("button",{class:"sm-skip",type:"button",onclick:()=>{listHead.scrollIntoView({behavior:"smooth"});listHead.focus({preventScroll:true})}},"不方便使用地圖？跳到文字清單 ↓"),
-    campus,SM.el,
+    picker,SM.el,
     h("div",{class:"sm-legend","aria-label":"圖例"},...[["s-full","有庫存"],["s-low","剩少量"],["s-empty","已用完"],["s-unk","待確認"],["s-partner","性工坊交換站（"+partners.length+" 處）"]].map(([c,t])=>h("span",{class:c},t))),
     pickBox,
     listHead,
@@ -811,24 +808,24 @@ async function drawCard({title,score,total,icon,name}){
   try{await Promise.all(["900 64px 'Noto Sans TC'","500 32px 'Noto Sans TC'"].map(f=>document.fonts.load(f,"好朋友戰績")))}catch(e){}
   const W=1080,H=1350,c=document.createElement("canvas");c.width=W;c.height=H;
   const x=c.getContext("2d"),F="'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif";
-  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#f5e6ef");g.addColorStop(1,"#fbeed8");
+  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#fde4ec");g.addColorStop(1,"#fff3c9");
   x.fillStyle=g;x.fillRect(0,0,W,H);
   const card=(px,py,pw,ph,r,fill)=>{x.beginPath();x.roundRect(px,py,pw,ph,r);x.fillStyle=fill;x.fill()};
   card(60,60,W-120,H-120,48,"#ffffff");
   x.textAlign="center";x.textBaseline="alphabetic";
   const t=(s,y,size,w,col)=>{x.font=w+" "+size+"px "+F;x.fillStyle=col;x.fillText(s,W/2,y,W-200)};
-  card(60,60,W-120,150,48,"#8a2f62");x.fillRect(60,150,W-120,60);
+  card(60,60,W-120,150,48,"#c2386f");x.fillRect(60,150,W-120,60);
   t("好朋友 Pal・科普挑戰",150,48,900,"#ffffff");
   const d=new Date(),roc=(d.getFullYear()-1911)+"."+String(d.getMonth()+1).padStart(2,"0")+"."+String(d.getDate()).padStart(2,"0");
-  x.font="500 26px 'IBM Plex Mono',ui-monospace,monospace";x.fillStyle="#6c6375";x.fillText("戰績核發 "+roc,W/2,270);
-  x.font="140px "+F;x.fillStyle="#231c2b";x.fillText(icon,W/2,440);
-  t("「"+title+"」",540,48,700,"#231c2b");
-  t(score+" / "+total,690,150,900,"#8a2f62");
-  t("答對題數",780,30,500,"#6c6375");
-  card(240,810,W-480,90,45,"#f5e6ef");t(rankOf(score,total),872,44,900,"#8a2f62");
-  t((name?name+" 的":"我的")+"科普戰績",1000,40,700,"#231c2b");
-  t("在 LINE 打開好朋友 Pal → 科普遊戲",1080,30,500,"#6c6375");
-  t("內容整理自國民健康署等公開衛教資料",1230,24,500,"#a99aa8");
+  x.font="500 26px 'IBM Plex Mono',ui-monospace,monospace";x.fillStyle="#6e5a62";x.fillText("戰績核發 "+roc,W/2,270);
+  x.font="140px "+F;x.fillStyle="#2b1d23";x.fillText(icon,W/2,440);
+  t("「"+title+"」",540,48,700,"#2b1d23");
+  t(score+" / "+total,690,150,900,"#c2386f");
+  t("答對題數",780,30,500,"#6e5a62");
+  card(240,810,W-480,90,45,"#fde4ec");t(rankOf(score,total),872,44,900,"#c2386f");
+  t((name?name+" 的":"我的")+"科普戰績",1000,40,700,"#2b1d23");
+  t("在 LINE 打開好朋友 Pal → 科普遊戲",1080,30,500,"#6e5a62");
+  t("內容整理自國民健康署等公開衛教資料",1230,24,500,"#b3a1a7");
   return c;
 }
 function resultShare({tab,title,score,total,icon}){

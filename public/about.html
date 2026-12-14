@@ -10,17 +10,17 @@
 <meta property="og:title" content="好朋友 Pal｜校園生理用品補給與經期科普">
 <meta property="og:description" content="看得到哪裡有庫存，用完了也有人知道。臺大公衛學院試辦。">
 <meta property="og:locale" content="zh_TW">
-<meta name="theme-color" content="#f2ede8">
+<meta name="theme-color" content="#fff8e6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
 /* 好朋友 Pal 介紹頁：一頁捲動式說明。功能頁（index.html、pal.html、/game）不受影響。
    版面：英雄區 → 捲動時自己畫出的補給路線（釘住的舞台）→ 側向滑過的四個功能畫面 → 試辦說明 → 結尾 */
-html,body{background:#f2ede8;margin:0}
+html,body{background:#fff8e6;margin:0}
 :root{
-  --paper:#f2ede8; --paper-2:#e9e2db; --card:#faf7f4; --ink:#231c2b; --muted:#6c6375; --line:#d9d0d6;
-  --accent:#8a2f62; --accent-soft:#f1dde8; --night:#1b1520; --night-2:#2a2230; --night-fg:#f1ebf4; --night-muted:#a79daf;
+  --paper:#fff8e6; --paper-2:#fbeccb; --card:#fffdf5; --ink:#2b1d23; --muted:#6e5a62; --line:#efdfc8;
+  --accent:#c2386f; --accent-soft:#fde4ec; --night:#23171b; --night-2:#352329; --night-fg:#f9edf1; --night-muted:#bda5ad;
   --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   --f-serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -48,13 +48,13 @@ h1,h2,h3{text-wrap:balance}
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:28px}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:999px;font-weight:700;font-size:15px;text-decoration:none;border:1.5px solid var(--ink);transition:background .2s,color .2s,transform .2s var(--ease)}
 .btn-solid{background:var(--accent);border-color:var(--accent);color:#fff}
-.btn-solid:hover{background:#74264f;border-color:#74264f}
+.btn-solid:hover{background:#a52d5c;border-color:#a52d5c}
 .btn-ghost{background:transparent;color:var(--ink)}
 .btn-ghost:hover{background:var(--ink);color:var(--paper)}
 .btn:active{transform:scale(.98)}
 
 /* ---------- nav ---------- */
-.nav{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:4px;padding:6px 6px 6px 18px;border-radius:999px;background:rgb(250 247 244 / .86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgb(35 28 43 / .08);box-shadow:0 6px 24px -12px rgb(35 28 43 / .25);width:max-content;max-width:calc(100vw - 24px)}
+.nav{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:4px;padding:6px 6px 6px 18px;border-radius:999px;background:rgb(255 253 245 / .86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgb(43 29 35 / .08);box-shadow:0 6px 24px -12px rgb(43 29 35 / .25);width:max-content;max-width:calc(100vw - 24px)}
 .nav b{font-weight:900;font-size:15px;margin-right:10px;white-space:nowrap}
 .nav a{text-decoration:none;font-size:14px;padding:7px 12px;border-radius:999px;color:var(--muted);white-space:nowrap}
 .nav a:hover{color:var(--ink)}
@@ -66,7 +66,7 @@ h1,h2,h3{text-wrap:balance}
 .hero h1{font-size:clamp(46px,8vw,112px);font-weight:900;line-height:1.02;letter-spacing:-0.04em;margin:18px 0 0}
 .hero h1 .serif{font-size:1.04em}
 .hero .lede{font-size:clamp(17px,1.6vw,20px);max-width:30em}
-.hero-shot{position:absolute;right:clamp(40px,8vw,140px);top:50%;width:clamp(230px,21vw,320px);transform:translateY(-46%) rotate(4deg);border-radius:32px;overflow:hidden;box-shadow:0 40px 80px -40px rgb(35 28 43 / .45),inset 0 0 0 1px rgb(35 28 43 / .08);background:var(--card);opacity:0;animation:in-shot 1.2s .3s var(--ease) forwards}
+.hero-shot{position:absolute;right:clamp(40px,8vw,140px);top:50%;width:clamp(230px,21vw,320px);transform:translateY(-46%) rotate(4deg);border-radius:32px;overflow:hidden;box-shadow:0 40px 80px -40px rgb(43 29 35 / .45),inset 0 0 0 1px rgb(43 29 35 / .08);background:var(--card);opacity:0;animation:in-shot 1.2s .3s var(--ease) forwards}
 .hero-shot img{width:100%;height:auto;aspect-ratio:390/700;object-fit:cover;object-position:top}
 @keyframes in-shot{from{opacity:0;transform:translateY(-40%) rotate(7deg)}to{opacity:1;transform:translateY(-46%) rotate(4deg)}}
 @media (max-width:1100px){.hero-shot{display:none}}
@@ -112,20 +112,20 @@ h1,h2,h3{text-wrap:balance}
 /* features: four screens slide past */
 #features{height:380svh;background:var(--night);color:var(--night-fg)}
 .reel{display:flex;align-items:center}
-.reel__intro{flex:none;width:36vw;align-self:stretch;display:flex;flex-direction:column;justify-content:center;padding-left:clamp(20px,6vw,96px);padding-right:3.5rem;position:relative;z-index:2;background:linear-gradient(to right,var(--night) 82%,rgb(27 21 32 / 0))}
-.reel__intro .eyebrow{color:#e889bb}
+.reel__intro{flex:none;width:36vw;align-self:stretch;display:flex;flex-direction:column;justify-content:center;padding-left:clamp(20px,6vw,96px);padding-right:3.5rem;position:relative;z-index:2;background:linear-gradient(to right,var(--night) 82%,rgb(35 23 27 / 0))}
+.reel__intro .eyebrow{color:#ff9ec0}
 .reel__intro .lede{color:var(--night-muted)}
 .reel__count{margin-top:28px;color:var(--night-muted)}
 .reel__count .now{color:var(--night-fg)}
 .bar{display:inline-block;position:relative;width:8rem;height:1px;background:rgb(255 255 255 / .18);vertical-align:middle;margin-left:12px}
-.bar>span{position:absolute;inset:0;background:#e889bb;transform-origin:left;transform:scaleX(0)}
+.bar>span{position:absolute;inset:0;background:#ff9ec0;transform-origin:left;transform:scaleX(0)}
 .reel__track{display:flex;gap:2rem;will-change:transform;list-style:none;margin:0;padding:0}
 .reel__card{flex:none;width:clamp(15rem,21vw,20rem);transform-origin:bottom}
 .reel__card figure{margin:0}
 .reel__frame{aspect-ratio:390/760;overflow:hidden;border-radius:28px;background:var(--night-2);box-shadow:inset 0 0 0 1px rgb(255 255 255 / .08)}
 .reel__frame img{width:100%;height:100%;object-fit:cover;object-position:top;will-change:transform;transform:scale(1.06)}
 .reel__card figcaption{margin-top:16px}
-.reel__card figcaption .readout{color:#e889bb}
+.reel__card figcaption .readout{color:#ff9ec0}
 .reel__card figcaption b{display:block;font-size:20px;font-weight:900;letter-spacing:-0.02em;margin-top:4px}
 .reel__card figcaption span.d{display:block;color:var(--night-muted);font-size:14px;margin-top:2px}
 @media (max-width:860px){
@@ -145,7 +145,7 @@ h1,h2,h3{text-wrap:balance}
 .apron{height:0}
 .sect{padding:clamp(80px,12vw,160px) clamp(20px,6vw,96px)}
 .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:48px}
-.fact{background:var(--card);border-radius:28px;padding:30px 28px;box-shadow:inset 0 0 0 1px rgb(35 28 43 / .06)}
+.fact{background:var(--card);border-radius:28px;padding:30px 28px;box-shadow:inset 0 0 0 1px rgb(43 29 35 / .06)}
 .fact .readout{color:var(--accent)}
 .fact h3{font-size:22px;font-weight:900;letter-spacing:-0.02em;margin:10px 0 0;line-height:1.3}
 .fact p{color:var(--muted);margin:10px 0 0;font-size:15px}
@@ -154,15 +154,15 @@ h1,h2,h3{text-wrap:balance}
 @media (max-width:900px){.facts{grid-template-columns:1fr}}
 
 .close{background:var(--accent);color:#fff;padding:clamp(80px,10vw,140px) clamp(20px,6vw,96px) 40px;overflow:hidden}
-.close .eyebrow{color:#f7d6e7}
+.close .eyebrow{color:#ffe3ec}
 .close .h-sec{color:#fff}
-.close .lede{color:#f3d9e6}
+.close .lede{color:#ffe6ee}
 .close .btn-solid{background:#fff;border-color:#fff;color:var(--accent)}
 .close .btn-solid:hover{background:var(--paper)}
 .close .btn-ghost{border-color:#fff;color:#fff}
 .close .btn-ghost:hover{background:#fff;color:var(--accent)}
 .wordmark{display:inline-block;font-weight:900;line-height:.9;letter-spacing:-0.04em;white-space:nowrap;margin:clamp(64px,9vw,120px) 0 0;color:#fff;opacity:.95;font-size:22vw}
-.foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:28px;padding-top:20px;border-top:1px solid rgb(255 255 255 / .25);font-size:13px;color:#f3d9e6}
+.foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:28px;padding-top:20px;border-top:1px solid rgb(255 255 255 / .25);font-size:13px;color:#ffe6ee}
 .foot a{color:#fff}
 .foot nav{display:flex;gap:16px;flex-wrap:wrap}
 
@@ -225,7 +225,7 @@ h1,h2,h3{text-wrap:balance}
 
     <svg viewBox="0 0 640 660" role="img" aria-label="公衛學院大樓的剖面圖：從 4 樓出發，用 LINE 查到 6 樓有庫存，拿到後掃 QR Code 回報，用完時通知補貨群組。">
       <!-- 大樓剖面：7 層樓 -->
-      <g class="bldg" fill="none" stroke="#231c2b" stroke-opacity=".18" stroke-width="1.5">
+      <g class="bldg" fill="none" stroke="#2b1d23" stroke-opacity=".18" stroke-width="1.5">
         <rect x="70" y="110" width="320" height="490" rx="4"/>
         <path d="M70 530H390M70 460H390M70 390H390M70 320H390M70 250H390M70 180H390"/>
       </g>
@@ -240,39 +240,39 @@ h1,h2,h3{text-wrap:balance}
         <text class="tag-sub" x="70" y="630">公衛學院大樓（剖面示意）</text>
       </g>
       <!-- 每層的女廁補給點 -->
-      <g fill="#231c2b" fill-opacity=".12" aria-hidden="true">
+      <g fill="#2b1d23" fill-opacity=".12" aria-hidden="true">
         <rect x="318" y="544" width="44" height="40" rx="6"/><rect x="318" y="474" width="44" height="40" rx="6"/>
         <rect x="318" y="404" width="44" height="40" rx="6"/><rect x="318" y="334" width="44" height="40" rx="6"/>
         <rect x="318" y="264" width="44" height="40" rx="6"/><rect class="r6" x="318" y="194" width="44" height="40" rx="6"/>
         <rect x="318" y="124" width="44" height="40" rx="6"/>
       </g>
       <!-- 整條路線的虛線底稿 -->
-      <g class="ghost" fill="none" stroke="#231c2b" stroke-opacity=".16" stroke-width="1.5" stroke-dasharray="3 7" aria-hidden="true"></g>
+      <g class="ghost" fill="none" stroke="#2b1d23" stroke-opacity=".16" stroke-width="1.5" stroke-dasharray="3 7" aria-hidden="true"></g>
       <!-- 四段路線，捲動時依序畫出 -->
-      <g class="legs" fill="none" stroke="#8a2f62" stroke-width="3" stroke-linecap="round" aria-hidden="true"></g>
+      <g class="legs" fill="none" stroke="#c2386f" stroke-width="3" stroke-linecap="round" aria-hidden="true"></g>
       <!-- 節點 -->
       <g aria-hidden="true">
-        <g class="pin-node" data-node="0" transform="translate(150 355)"><circle r="16" fill="#231c2b"/><text class="tag" x="0" y="-28" text-anchor="middle">你</text></g>
+        <g class="pin-node" data-node="0" transform="translate(150 355)"><circle r="16" fill="#2b1d23"/><text class="tag" x="0" y="-28" text-anchor="middle">你</text></g>
         <g class="pin-node" data-node="1" transform="translate(540 330)" opacity=".25">
-          <rect x="-26" y="-44" width="52" height="88" rx="10" fill="#faf7f4" stroke="#231c2b" stroke-width="2"/>
+          <rect x="-26" y="-44" width="52" height="88" rx="10" fill="#fffdf5" stroke="#2b1d23" stroke-width="2"/>
           <rect x="-18" y="-32" width="36" height="12" rx="3" fill="#06c755"/>
-          <rect x="-18" y="-14" width="36" height="6" rx="3" fill="#231c2b" fill-opacity=".2"/>
-          <rect x="-18" y="-2" width="24" height="6" rx="3" fill="#231c2b" fill-opacity=".2"/>
+          <rect x="-18" y="-14" width="36" height="6" rx="3" fill="#2b1d23" fill-opacity=".2"/>
+          <rect x="-18" y="-2" width="24" height="6" rx="3" fill="#2b1d23" fill-opacity=".2"/>
           <circle cx="12" cy="22" r="5" fill="#1f7a4d"/>
           <text class="tag" x="0" y="72" text-anchor="middle">LINE 找補給</text>
         </g>
         <g class="pin-node" data-node="2" transform="translate(340 214)" opacity=".25"><circle r="9" fill="#1f7a4d"/><text class="tag-sub" x="0" y="-30" text-anchor="middle">6F 充足</text></g>
         <g class="pin-node" data-node="3" transform="translate(430 150)" opacity=".25">
-          <rect x="-16" y="-16" width="32" height="32" rx="3" fill="#faf7f4" stroke="#231c2b" stroke-width="2"/>
-          <path d="M-9 -9h7v7h-7zM2 -9h7v7h-7zM-9 2h7v7h-7zM3 3h2v2h-2zM6 6h3v3h-3z" fill="#231c2b"/>
+          <rect x="-16" y="-16" width="32" height="32" rx="3" fill="#fffdf5" stroke="#2b1d23" stroke-width="2"/>
+          <path d="M-9 -9h7v7h-7zM2 -9h7v7h-7zM-9 2h7v7h-7zM3 3h2v2h-2zM6 6h3v3h-3z" fill="#2b1d23"/>
           <text class="tag-sub" x="24" y="5">回報</text>
         </g>
         <g class="pin-node" data-node="4" transform="translate(560 70)" opacity=".25">
-          <rect x="-58" y="-24" width="116" height="48" rx="24" fill="#8a2f62"/>
+          <rect x="-58" y="-24" width="116" height="48" rx="24" fill="#c2386f"/>
           <text x="0" y="7" text-anchor="middle" fill="#fff" font-size="18" font-weight="700" font-family="Noto Sans TC, sans-serif">補貨群組</text>
         </g>
       </g>
-      <g class="rider" aria-hidden="true" transform="translate(150 355)"><circle r="14" fill="#8a2f62" opacity=".22"/><circle r="6" fill="#8a2f62"/></g>
+      <g class="rider" aria-hidden="true" transform="translate(150 355)"><circle r="14" fill="#c2386f" opacity=".22"/><circle r="6" fill="#c2386f"/></g>
     </svg>
   </div>
 </section>
@@ -453,7 +453,7 @@ h1,h2,h3{text-wrap:balance}
       stepNo.textContent = s.no; stepFloor.textContent = s.floor;
       stepTitle.textContent = s.title; stepBody.textContent = s.body;
       nodes.forEach((n, i) => n.setAttribute('opacity', i <= step ? '1' : '.25'));
-      r6.setAttribute('fill', step >= 2 ? '#1f7a4d' : '#231c2b');
+      r6.setAttribute('fill', step >= 2 ? '#1f7a4d' : '#2b1d23');
       r6.setAttribute('fill-opacity', step >= 2 ? '.25' : '.12');
     }
   });

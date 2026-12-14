@@ -116,14 +116,14 @@ npm run dev
 ## 要改設定的地方
 
 - `public/sites.json`：地圖標記。可即時回報的站點用 `locs` 列出它包含的 `locs.json` 樓層；沒有 `locs` 的是合作站點（例如性工坊交換站），只顯示資訊、不能回報。座標可以在 OpenStreetMap 上查。
-- `public/locs.json`：補給點清單。每個點的 `id` 會出現在 QR Code 網址裡（例如 `#r-cph-2f`），QR Code 貼出去後就不要再改。
+- `public/locs.json`：補給點清單。每個點的 `id` 會出現在 QR Code 網址裡（例如 `#r-cph-6f`），QR Code 貼出去後就不要再改。
 - `public/index.html` 的 `CONFIG.apiUrl`：回報 API 位置，預設 `/api`（同一個網站）。
 
 ## 網址格式
 
 - 即時總覽：`https://<你的網址>/`
 - 科普遊戲（獨立網址，可公開分享，不含經期與心情紀錄）：`https://<你的網址>/game`
-- 某個點的回報頁（QR Code 內容）：`https://<你的網址>/#r-cph-2f`
+- 某個點的回報頁（QR Code 內容）：`https://<你的網址>/#r-cph-6f`
 - 產生所有 QR Code：`https://<你的網址>/#qr`
 - 下載全部回報（給系辦與評鑑，Excel 可開）：`https://<你的網址>/api/export.csv?key=<ADMIN_KEY>`
 

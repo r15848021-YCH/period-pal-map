@@ -11,8 +11,8 @@
 html{-webkit-text-size-adjust:100%}body{margin:0}[hidden]{display:none!important}
 /* Layout: one narrow phone-first column; three hash views (總覽 / 掃碼回報 / QR 碼) under a sticky tab bar */
 :root{
-  --bg:#f6f4f7; --surface:#ffffff; --fg:#231c2b; --muted:#6c6375; --line:#e3dde8;
-  --accent:#8a2f62; --accent-ink:#ffffff; --accent-soft:#f5e6ef;
+  --bg:#fff6f8; --surface:#ffffff; --fg:#2b1d23; --muted:#6e5a62; --line:#f3dde4;
+  --accent:#c2386f; --accent-ink:#ffffff; --accent-soft:#fde4ec;
   --ok:#1f7a4d; --ok-soft:#e1f2e8; --low:#a35d00; --low-soft:#fbeed8; --out:#b3261e; --out-soft:#fbe3e1;
   --unk:#5d6470; --unk-soft:#eceef1;
   --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
@@ -20,13 +20,13 @@ html{-webkit-text-size-adjust:100%}body{margin:0}[hidden]{display:none!important
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#17131b; --surface:#221c28; --fg:#f1ebf4; --muted:#a79daf; --line:#372e3e;
-  --accent:#e889bb; --accent-ink:#2a0e1d; --accent-soft:#3a2231;
+  --bg:#1d1417; --surface:#2a1d22; --fg:#f9edf1; --muted:#bda5ad; --line:#432d35;
+  --accent:#ff9ec0; --accent-ink:#3a0f20; --accent-soft:#4a2433;
   --ok:#6fd39c; --ok-soft:#173326; --low:#f2b25a; --low-soft:#3a2a12; --out:#ff8a80; --out-soft:#3d1a18;
   --unk:#b4bac4; --unk-soft:#2a2b31; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#17131b; --surface:#221c28; --fg:#f1ebf4; --muted:#a79daf; --line:#372e3e;
-  --accent:#e889bb; --accent-ink:#2a0e1d; --accent-soft:#3a2231;
+  --bg:#1d1417; --surface:#2a1d22; --fg:#f9edf1; --muted:#bda5ad; --line:#432d35;
+  --accent:#ff9ec0; --accent-ink:#3a0f20; --accent-soft:#4a2433;
   --ok:#6fd39c; --ok-soft:#173326; --low:#f2b25a; --low-soft:#3a2a12; --out:#ff8a80; --out-soft:#3d1a18;
   --unk:#b4bac4; --unk-soft:#2a2b31; color-scheme:dark}
 *{box-sizing:border-box}
@@ -101,7 +101,7 @@ nav.tabs a:focus-visible,button:focus-visible,input:focus-visible{outline:2px so
 
 
 <header class="top"><div class="wrap">
-  <div class="brand"><h1 id="app-name">好朋友地圖</h1><span>公衛學院大樓 1–7 樓・掃碼回報生理用品</span><a class="about" href="/about">關於好朋友 Pal →</a></div>
+  <div class="brand"><h1 id="app-name">好朋友地圖</h1><span>公衛 6 樓・醫圖 2 樓・基醫 4 樓・掃碼回報生理用品</span><a class="about" href="/about">關於好朋友 Pal →</a></div>
   <nav class="tabs">
     <a href="#map" id="tab-map">即時總覽</a>
     <a href="#qr" id="tab-qr">各點 QR 碼</a>
@@ -123,13 +123,9 @@ const LIVE=!!CONFIG.apiUrl;
 const KEY="periodpal-demo-v2";
 
 function seed(){const n=Date.now();return[
-  {loc:"cph-1f",lv:"full",at:n-15*MIN},{loc:"cph-1f",lv:"full",at:n-3*H},
-  {loc:"cph-2f",lv:"empty",at:n-40*MIN},
-  {loc:"cph-3f",lv:"low",at:n-25*MIN},{loc:"cph-3f",lv:"full",at:n-5*H},
-  {loc:"cph-4f",lv:"empty",at:n-20*MIN},{loc:"cph-4f",lv:"full",at:n-35*MIN},
-  {loc:"cph-5f",lv:"full",at:n-9*H},
-  {loc:"cph-6f",lv:"full",at:n-50*MIN},
-  {loc:"cph-7f",lv:"low",at:n-70*MIN}
+  {loc:"cph-6f",lv:"full",at:n-50*MIN},{loc:"cph-6f",lv:"full",at:n-3*H},
+  {loc:"medlib-2f",lv:"low",at:n-25*MIN},
+  {loc:"basicmed-4f",lv:"empty",at:n-20*MIN}
 ].map(r=>({...r,demo:true}))}
 let reports=[];
 if(!LIVE){try{reports=JSON.parse(localStorage.getItem(KEY))}catch(e){}
