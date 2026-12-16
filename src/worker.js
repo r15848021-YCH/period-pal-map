@@ -199,7 +199,7 @@ async function lineWebhook(req,env,ctx,origin){
 
 async function handleEvent(ev,env,ctx,origin){
   const inGroup=ev.source?.type==="group"||ev.source?.type==="room";
-  if(ev.type==="follow")return[text("你好！我是好朋友 Pal 🌙\n\n・找補給：查醫學院區（公衛、醫圖、基醫）和校總區各大教學館哪裡有生理用品；要回報請掃補給點旁邊的 QR 碼\n・我的紀錄：經期與心情，資料只存在你的手機\n・科普遊戲：闖關、一個月模擬、迷思是真是假\n\n點下方選單開始，或傳「今日一題」試試看。",menuQuick(env,origin))];
+  if(ev.type==="follow")return[text("你好！我是好朋友 Pal 🌙\n\n・找補給：查醫學院區（公衛、醫圖、基醫）和校總區各大教學館哪裡有生理用品；要回報請掃補給點旁邊的 QR 碼\n・我的紀錄：經期與心情，資料只存在你的手機\n・科普遊戲：闖關、一個月模擬、迷思是真是假\n\n點下方選單開始，或直接問我「現在哪裡有衛生棉？」",menuQuick(env,origin))];
   if(ev.type==="join")return[text("大家好！之後補給點被回報用完時，我會在這個群組通知。\n請管理者傳「群組ID」給我，把回覆的 ID 設定到 LINE_STAFF_TO。")];
   if(ev.type==="message"&&ev.message.type==="text"){
     const t=ev.message.text.trim();
@@ -237,7 +237,7 @@ async function summary(env,origin){
 const text=(t,quickReply)=>quickReply?{type:"text",text:t,quickReply}:{type:"text",text:t};
 const quick=()=>({items:[
   {type:"action",action:{type:"message",label:"查詢現況",text:"查詢"}},
-  {type:"action",action:{type:"message",label:"今日一題",text:"今日一題"}}]});
+  {type:"action",action:{type:"message",label:"現在哪裡有衛生棉",text:"現在哪裡有衛生棉？"}}]}); // 2026-12 小橘把「今日一題」按鈕換成問 AI；傳「今日一題」仍可作答
 // 回報只能掃補給點旁邊的 QR 碼，確定回報的人在現場；LINE 只負責查詢
 const scanQR=()=>text("要回報，請直接掃補給點旁邊的 QR 碼，打開後按一下就能送出 🙏\n這樣能確定回報的人真的在現場，地圖會更準。",quick());
 
@@ -264,7 +264,7 @@ const menuQuick=(env,origin)=>({items:[
   {type:"action",action:{type:"uri",label:"找補給",uri:palUrl(env,origin,"map")}},
   {type:"action",action:{type:"uri",label:"我的紀錄",uri:palUrl(env,origin,"today")}},
   {type:"action",action:{type:"uri",label:"科普遊戲",uri:palUrl(env,origin,"game")}},
-  {type:"action",action:{type:"message",label:"今日一題",text:"今日一題"}}]});
+  {type:"action",action:{type:"message",label:"現在哪裡有衛生棉",text:"現在哪裡有衛生棉？"}}]}); // 2026-12 小橘把「今日一題」按鈕換成問 AI；傳「今日一題」仍可作答
 
 // 顯示「輸入中」動畫，讓同學知道 Bot 在想（只有一對一聊天有效）
 function loading(env,chatId){
