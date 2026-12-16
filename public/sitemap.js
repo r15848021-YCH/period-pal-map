@@ -3,14 +3,14 @@
 // 地圖載不出來（網路擋掉、舊手機）時，頁面上的文字清單照樣能用。
 const ML="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl";
 const STYLE={light:"https://tiles.openfreemap.org/styles/positron",dark:"https://tiles.openfreemap.org/styles/dark"};
-export const CAMPUS={all:"全部站點",med:"醫學院區",main:"校總區"};
+export const CAMPUS={all:"全部站點",main:"校總區",med:"醫學院區"};
 // 區域下拉選單：先選區域（醫學院區／校總區），也可以直接選某一棟。值是 "all"、"campus:med" 或 "site:<id>"
 export function areaPicker(sites,value,onchange){
   const opt=(v,t)=>h("option",{value:v,selected:v===value?"":null},t);
   const group=(k,t)=>{const xs=sites.filter(s=>s.campus===k);return h("optgroup",{label:t},opt("campus:"+k,"整區："+t),
     ...xs.map(s=>opt("site:"+s.id,s.name+"・"+s.where.replace(/（.*?）/g,"").split(/[，、]/)[0])))};
   const sel=h("select",{id:"sm-area-sel",onchange:e=>onchange(e.target.value)},opt("all","全部站點"),
-    group("med","醫學院區（公衛・醫圖・基醫）"),group("main","校總區・性工坊交換站（各大教學館）"));
+    group("main","校總區・性工坊交換站（各大教學館）"),group("med","醫學院區（公衛・醫圖・基醫）"));
   return h("div",{class:"sm-area"},h("label",{for:"sm-area-sel"},"選擇區域"),h("div",{class:"sm-area-box"},sel));
 }
 export function inArea(site,value){
