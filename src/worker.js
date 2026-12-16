@@ -3,7 +3,7 @@
 // - /api/reports      GET 最近 7 天回報；POST 新增一筆回報
 // - /api/staff        檢查工作人員密碼（?key=STAFF_KEY 或 ADMIN_KEY）
 // - /api/export.csv   下載全部回報（需 ?key=ADMIN_KEY），給系辦與評鑑用
-// - /api/line         LINE Bot webhook：查詢各樓層狀態、在 LINE 裡回報、今日一題
+// - /api/line         LINE Bot webhook：查詢各樓層狀態、今日一題（回報只能掃現場 QR 碼）
 // - /api/config       給 LINE 內網頁（pal.html）的 LIFF ID
 // - /api/progress     科普遊戲進度：GET 讀取、PUT 合併寫入（需 LINE 登入的 ID token）
 // - /api/game-stats   遊戲統計（需 ?key=ADMIN_KEY）：玩家數與各徽章人數，給成效指標用
@@ -14,7 +14,6 @@
 // - /game            科普遊戲獨立網址：用 pal.html，只顯示遊戲與徽章，並換上分享預覽用的標題與說明
 // - scheduled         每週一 09:00（台北）自動跑每週摘要 Agent；每小時補發教學館缺貨的保底通知。見 wrangler.toml 的 [triggers]
 import LOCS from "../public/locs.json";
-import SITES from "../public/sites.json";
 import GAME from "../public/game.json";
 import {LEVEL,KINDS,COOLDOWN_MIN,MIN,H,status,ago,workMs,restockNotice,noticeNeed,NOTICE_FALLBACK_H} from "../public/rules.js";
 import {BADGES,merge,taipeiDay,dailyQuestion,dailyPool} from "../public/game-rules.js";
@@ -90,7 +89,6 @@ async function postReport(req,env,ctx){
   return json(r.error?{error:r.error}:{ok:true,report:r.report},r.status||200);
 }
 
-const EMPTY_NOTIFY=loc=>loc.startsWith("ntuge-")?3:1; // 幾次「已用完」回報才通知補貨群組
 
 // 每小時排程：教學館缺貨沒湊到 3 個人、但剛滿 4 個上班小時的，補發一次保底通知
 async function overdueEmpty(env,now=Date.now()){
@@ -198,12 +196,12 @@ async function lineWebhook(req,env,ctx,origin){
 
 async function handleEvent(ev,env,ctx,origin){
   const inGroup=ev.source?.type==="group"||ev.source?.type==="room";
-  if(ev.type==="follow")return[text("你好！我是好朋友 Pal 🌙\n\n・找補給：查醫學院區（公衛、醫圖、基醫）和校總區各大教學館哪裡有生理用品，也可以直接在這裡回報\n・我的紀錄：經期與心情，資料只存在你的手機\n・科普遊戲：闖關、一個月模擬、迷思是真是假\n\n點下方選單開始，或傳「今日一題」試試看。",menuQuick(env,origin))];
+  if(ev.type==="follow")return[text("你好！我是好朋友 Pal 🌙\n\n・找補給：查醫學院區（公衛、醫圖、基醫）和校總區各大教學館哪裡有生理用品；要回報請掃補給點旁邊的 QR 碼\n・我的紀錄：經期與心情，資料只存在你的手機\n・科普遊戲：闖關、一個月模擬、迷思是真是假\n\n點下方選單開始，或傳「今日一題」試試看。",menuQuick(env,origin))];
   if(ev.type==="join")return[text("大家好！之後補給點被回報用完時，我會在這個群組通知。\n請管理者傳「群組ID」給我，把回覆的 ID 設定到 LINE_STAFF_TO。")];
   if(ev.type==="message"&&ev.message.type==="text"){
     const t=ev.message.text.trim();
     if(t==="群組ID")return[text(ev.source.groupId||ev.source.roomId||"這裡不是群組，請在補貨群組裡傳。")];
-    if(t.includes("回報"))return[pickFloor()];
+    if(t.includes("回報"))return[scanQR()];
     if(/今日一題|題目|問答/.test(t))return[quizMessage(dailyQuestion(GAME))];
     if(/遊戲|闖關|迷思|模擬|徽章|紀錄|經期|心情|選單/.test(t)&&!inGroup)return[text("點下面的按鈕，在 LINE 裡直接打開 👇",menuQuick(env,origin))];
     if(inGroup&&!t.includes("查詢"))return null; // 群組裡只回應指令，避免洗版
@@ -218,14 +216,8 @@ async function handleEvent(ev,env,ctx,origin){
   if(ev.type==="postback"){
     const d=new URLSearchParams(ev.postback.data), loc=d.get("loc"), lv=d.get("lv");
     if(d.get("quiz"))return[await answerQuiz(env,ev,d.get("quiz"),Number(d.get("a")),origin)];
-    if(d.get("site"))return[pickSiteFloor(d.get("site"))];
-    if(loc&&!lv)return[pickLevel(loc)];
-    if(loc&&lv){
-      const r=await addReport(env,ctx,{loc,lv,kinds:[],device:"line:"+await anonId(ev.source.userId||"",env.LINE_CHANNEL_SECRET),via:"line"});
-      if(r.error)return[text(r.error)];
-      const l=LOCS.find(x=>x.id===loc);
-      return[text("謝謝你的回報！"+l.bldg+" "+l.spot+" 現在顯示「"+LEVEL[lv].t+"」，下一位同學查得到了。",quick())];
-    }
+    // 回報只能掃現場的 QR 碼（2026-12 小橘決定）；舊的回報按鈕一律改成說明
+    if(loc||d.get("site"))return[scanQR()];
   }
   return null;
 }
@@ -239,22 +231,9 @@ async function summary(env,origin){
 const text=(t,quickReply)=>quickReply?{type:"text",text:t,quickReply}:{type:"text",text:t};
 const quick=()=>({items:[
   {type:"action",action:{type:"message",label:"查詢現況",text:"查詢"}},
-  {type:"action",action:{type:"message",label:"我要回報",text:"回報"}}]});
-// 回報：先選大樓，再選樓層（LINE 快速回覆最多 13 個按鈕，補給點超過 13 個時要分兩步）；只有一層的大樓直接跳到選狀況
-const REPORTABLE=SITES.filter(s=>s.locs?.length);
-const pickFloor=()=>text("要回報哪一棟？",{items:REPORTABLE.slice(0,13).map(s=>({type:"action",action:{type:"postback",label:s.name.slice(0,20),data:"site="+s.id,displayText:"回報 "+s.name}}))});
-function pickSiteFloor(id){
-  const s=REPORTABLE.find(x=>x.id===id);
-  if(!s)return text("找不到這棟大樓。");
-  if(s.locs.length===1)return pickLevel(s.locs[0]);
-  const ls=s.locs.map(i=>LOCS.find(l=>l.id===i)).filter(Boolean);
-  return text(s.name+"：要回報哪一層？",{items:ls.slice(0,13).map(l=>({type:"action",action:{type:"postback",label:(l.bldg.replace(s.name,"").trim()+" "+l.spot).slice(0,20),data:"loc="+l.id,displayText:"回報 "+l.bldg+" "+l.spot}}))});
-}
-function pickLevel(loc){
-  const l=LOCS.find(x=>x.id===loc);
-  if(!l)return text("找不到這個地點。");
-  return text(l.bldg+" "+l.spot+" 現在的狀況？",{items:Object.entries(LEVEL).map(([k,v])=>({type:"action",action:{type:"postback",label:v.t,data:"loc="+loc+"&lv="+k,displayText:v.t}}))});
-}
+  {type:"action",action:{type:"message",label:"今日一題",text:"今日一題"}}]});
+// 回報只能掃補給點旁邊的 QR 碼，確定回報的人在現場；LINE 只負責查詢
+const scanQR=()=>text("要回報，請直接掃補給點旁邊的 QR 碼，打開後按一下就能送出 🙏\n這樣能確定回報的人真的在現場，地圖會更準。",quick());
 
 // 今日一題：題目＋四個選項按鈕；作答後回覆解說，並記在這個帳號的遊戲進度（每日一題徽章）
 const ABCD="ABCD";

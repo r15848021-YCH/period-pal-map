@@ -50,7 +50,7 @@ export function siteCard(site,{status,floors,compact=false,onMap,onMore}){
     h("p",{class:"site-where"},site.where),
     h("dl",{},...rows.map(([k,v])=>[h("dt",{},k),h("dd",{},v)])),
     !compact&&floors&&site.locs?.length?floors(site):null,
-    compact?h("button",{class:"site-go",type:"button",onclick:()=>onMore(site)},site.locs?.length?"看各樓層・回報 ↓":"看文字清單 ↓")
+    compact?h("button",{class:"site-go",type:"button",onclick:()=>onMore(site)},site.locs?.length?"看各樓層 ↓":"看文字清單 ↓")
       :h("button",{class:"site-go",type:"button",onclick:()=>onMap(site)},"在地圖上看 ↑"));
 }
 
