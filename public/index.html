@@ -95,6 +95,21 @@ nav.tabs a:focus-visible,button:focus-visible,input:focus-visible{outline:2px so
 .qrcard code{font-family:var(--f-mono);font-size:10.5px;color:var(--muted);word-break:break-all}
 .reset{font:inherit;font-size:12px;background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;padding:0;margin-top:24px}
 @media (prefers-reduced-motion:no-preference){.choice,.chipbtn{transition:border-color .15s,background .15s}}
+
+/* 回報頁小修（taste-skill）：回上一頁、選項回饋、勾選記號 */
+.rep .back{display:inline-flex;align-items:center;min-height:44px;margin-top:8px;font-size:14px;color:var(--muted);text-decoration:none;font-weight:500}
+.rep .back:hover{color:var(--accent)}
+.rep h2{margin-top:4px}
+.choice{position:relative}
+.choice:hover{border-color:var(--c)}
+.choice:active{transform:scale(.99)}
+.choice::after{content:"";margin-left:auto;width:24px;height:24px;flex:none;border-radius:50%;border:2px solid var(--line)}
+.choice[aria-pressed="true"]::after{content:"✓";border-color:var(--c);background:var(--c);color:#fff;font-size:14px;font-weight:900;display:grid;place-items:center}
+.submit:not(:disabled):hover{filter:brightness(.92);transform:translateY(-1px)}
+.submit:not(:disabled):active{transform:translateY(0) scale(.99)}
+.thanks .again{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:16px;border-radius:12px;border:1.5px solid var(--accent);color:var(--accent);font-weight:700;text-decoration:none}
+.thanks .again:hover{background:var(--accent-soft)}
+@media (prefers-reduced-motion:no-preference){.choice,.submit{transition:border-color .15s,background .15s,transform .15s,filter .15s}}
 </style>
 </head>
 <body>
@@ -186,7 +201,8 @@ function viewReport(id){
   const s=status(id);
   const cooling=mine[id]&&Date.now()-mine[id]<COOLDOWN_MIN*MIN;
   const btn=h("button",{class:"submit",disabled:""},"送出回報");
-  const choices=Object.entries(LEVEL).map(([k,v])=>h("button",{class:"choice "+v.cls,"aria-pressed":"false",onclick:e=>{pick=k;choices.forEach(c=>c.setAttribute("aria-pressed",String(c===e.currentTarget)));btn.disabled=!!cooling}},
+  const hint=h("p",{class:"note"},cooling?"你剛剛回報過這裡，"+COOLDOWN_MIN+" 分鐘後可以再回報。":"先選一個狀況，就可以送出。");
+  const choices=Object.entries(LEVEL).map(([k,v])=>h("button",{class:"choice "+v.cls,"aria-pressed":"false",onclick:e=>{pick=k;choices.forEach(c=>c.setAttribute("aria-pressed",String(c===e.currentTarget)));btn.disabled=!!cooling;if(!cooling)hint.textContent="不需要登入，也不會記錄你的身分。"}},
     h("span",{class:"dot","aria-hidden":"true"}),h("span",{},h("b",{},v.t),h("small",{},v.d))));
   const err=h("p",{class:"note",role:"alert",style:"color:var(--out)"});
   btn.addEventListener("click",async()=>{
@@ -202,14 +218,15 @@ function viewReport(id){
     reports.push(r);markMine(id,r.at);save();
     show(h("div",{class:"thanks"},h("h3",{},"謝謝你的回報"),
       h("p",{},l.bldg+" "+l.spot+" 現在顯示為「"+status(id).label+"」，下一位同學查得到了。"),
-      h("a",{class:"link",href:"#map"},"看看其他地點")));
+      h("a",{class:"again",href:"#map"},"看看其他地點")));
   });
   show(h("div",{class:"rep"},
+    h("a",{class:"back",href:"#map"},"← 回到總覽"),
     h("h2",{},l.bldg),h("p",{class:"where"},l.spot+"・"+(l.unit||l.src+"提供")),
     h("p",{class:"now"},s.rs.length?"目前顯示「"+s.label+"」，最後回報 "+ago(s.rs[0].at):"這裡還沒有人回報過"),
     h("p",{class:"q"},"這個點現在的狀況？"),h("div",{class:"choices"},...choices),
     btn,err,
-    h("p",{class:"note"},cooling?"你剛剛回報過這裡，"+COOLDOWN_MIN+" 分鐘後可以再回報。":"不需要登入，也不會記錄你的身分。")));
+    hint));
 }
 
 function viewQR(){
