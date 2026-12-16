@@ -121,7 +121,7 @@ h2.area{font-size:17px;font-weight:900;margin:28px 0 0;color:var(--fg)}
   <nav class="tabs">
     <a href="#map" id="tab-map">即時總覽</a>
     <a href="#qr" id="tab-qr" hidden>各點 QR 碼</a>
-    <a href="#staff" id="tab-staff">工作人員</a>
+    <a href="#staff" id="tab-staff" hidden>工作人員</a>
   </nav>
 </div></header>
 <main class="wrap" id="app"></main>
@@ -180,7 +180,7 @@ async function checkStaff(k){
   try{return(await fetch(CONFIG.apiUrl+"/staff?key="+encodeURIComponent(k),{cache:"no-store"})).ok}catch(e){return false}
 }
 if(staffKey)staff=await checkStaff(staffKey);
-function setStaffTabs(){document.getElementById("tab-qr").hidden=!staff;document.getElementById("tab-staff").textContent=staff?"工作人員（已登入）":"工作人員"}
+function setStaffTabs(){document.getElementById("tab-qr").hidden=!staff;const t=document.getElementById("tab-staff");t.hidden=!staff;t.textContent="工作人員（已登入）"}
 setStaffTabs();
 function viewStaff(){
   if(staff){
