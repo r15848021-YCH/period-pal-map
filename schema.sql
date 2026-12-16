@@ -30,3 +30,15 @@ CREATE TABLE IF NOT EXISTS summaries (
   at     INTEGER NOT NULL,
   status TEXT    NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published'))
 );
+
+-- 矛盾回報裁決：一小時內回報不一致時，Claude 判斷較可能的狀態（verdict：full/low/empty/unknown）、
+-- 是否通知補貨窗口（notify 1/0）與理由。程式第一次裁決時會自動建立這個表。
+CREATE TABLE IF NOT EXISTS rulings (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  loc     TEXT    NOT NULL,
+  at      INTEGER NOT NULL,
+  verdict TEXT    NOT NULL,
+  notify  INTEGER NOT NULL,
+  reason  TEXT    NOT NULL,
+  model   TEXT    NOT NULL DEFAULT ''
+);
