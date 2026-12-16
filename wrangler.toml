@@ -14,7 +14,7 @@ AGENT_MODEL = "claude-opus-5-5"  # 每週摘要 Agent 用的 Claude 模型
 
 # 每週摘要 Agent：每週一 01:00 UTC = 台北 09:00
 [triggers]
-crons = ["0 1 * * 1"]
+crons = ["0 1 * * 1", "0 * * * *"]  # 每週摘要；每小時：教學館缺貨保底通知
 
 [[d1_databases]]
 binding = "DB"

@@ -11,11 +11,11 @@
 // - /api/agent/ask    測試 LINE 自然語言查詢（需 ?key=ADMIN_KEY&q=問題）
 // - /api/agent/arbitrate 手動對一個地點跑矛盾裁決（需 ?key=ADMIN_KEY&loc=地點代號；加 &push=0 不通知）
 // - /game            科普遊戲獨立網址：用 pal.html，只顯示遊戲與徽章，並換上分享預覽用的標題與說明
-// - scheduled         每週一 09:00（台北）自動跑每週摘要 Agent，見 wrangler.toml 的 [triggers]
+// - scheduled         每週一 09:00（台北）自動跑每週摘要 Agent；每小時補發教學館缺貨的保底通知。見 wrangler.toml 的 [triggers]
 import LOCS from "../public/locs.json";
 import SITES from "../public/sites.json";
 import GAME from "../public/game.json";
-import {LEVEL,KINDS,COOLDOWN_MIN,MIN,status,ago} from "../public/rules.js";
+import {LEVEL,KINDS,COOLDOWN_MIN,MIN,H,status,ago,workMs,restockNotice,noticeNeed,NOTICE_FALLBACK_H} from "../public/rules.js";
 import {BADGES,merge,taipeiDay,dailyQuestion,dailyPool} from "../public/game-rules.js";
 import {weeklySummary,supplyStats,gameStats as agentGameStats,askPal,arbitrate,loadRulings} from "./agent.js";
 
@@ -44,6 +44,7 @@ export default {
     return env.ASSETS.fetch(req);
   },
   async scheduled(event,env,ctx){
+    if(event.cron==="0 * * * *"){ctx.waitUntil(overdueEmpty(env).catch(e=>console.error("overdue empty",e)));return}
     ctx.waitUntil(weeklySummary(env).then(r=>{if(r.error)console.error("weekly summary:",r.error)}));
   }
 };
@@ -83,6 +84,18 @@ async function postReport(req,env,ctx){
 
 const EMPTY_NOTIFY=loc=>loc.startsWith("ntuge-")?3:1; // 幾次「已用完」回報才通知補貨群組
 
+// 每小時排程：教學館缺貨沒湊到 3 個人、但剛滿 4 個上班小時的，補發一次保底通知
+async function overdueEmpty(env,now=Date.now()){
+  const {results}=await env.DB.prepare("SELECT loc,lv,at,device FROM reports WHERE at>? ORDER BY at").bind(now-48*H).all();
+  for(const l of LOCS){
+    if(noticeNeed(l.id)===1)continue;
+    const rows=results.filter(r=>r.loc===l.id), rn=restockNotice(rows,l.id,now);
+    if(!rn.fallback||rn.threshold||rn.alreadyNotified)continue;
+    if(workMs(rn.first,now-H)>=NOTICE_FALLBACK_H*H)continue; // 上一小時就已經滿 4 小時，通知過了
+    await linePush(env,"🟠 "+l.bldg+" "+l.spot+" "+rn.why+"，請有空時去看一下。\n補完後掃補充端 QR Code 按「補好了」就完成標記。");
+  }
+}
+
 // 網頁與 LINE 共用的寫入流程：檢查 → 5 分鐘冷卻 → 寫入 → 剛變成「已用完」就通知補貨群組
 async function addReport(env,ctx,{loc,lv,kinds,device,via}){
   const l=LOCS.find(x=>x.id===loc);
@@ -98,17 +111,15 @@ async function addReport(env,ctx,{loc,lv,kinds,device,via}){
     .bind(loc,lv,JSON.stringify(kinds),now,device,via).run();
   if(device.startsWith("restock:")&&prev?.lv==="empty")
     ctx.waitUntil(linePush(env,"✅ "+l.bldg+" "+l.spot+" 已經補貨完成。"));
-  // 通知補貨群組：各大教學館（性工坊交換站）連續 3 次回報已用完才通知，其他點第 1 次就通知；同一段缺貨只通知一次
-  if(lv==="empty"){
-    const need=EMPTY_NOTIFY(loc);
-    const {results:last}=await env.DB.prepare("SELECT lv FROM reports WHERE loc=? ORDER BY at DESC LIMIT ?").bind(loc,need+1).all();
-    if(last.length>=need&&last.slice(0,need).every(r=>r.lv==="empty")&&last[need]?.lv!=="empty")
-      ctx.waitUntil(linePush(env,"🔴 "+l.bldg+" "+l.spot+(need>1?" 已經有 "+need+" 次回報":" 有人回報")+"已用完，請協助補貨。\n補完後掃補充端 QR Code 按「補好了」就完成標記。"));
-  }
+  // 通知補貨群組：規則在 public/rules.js 的 restockNotice（教學館 3 個不同的人、其他點 1 個人；同一段缺貨只通知一次）
+  const rows=(await env.DB.prepare("SELECT lv,at,device FROM reports WHERE loc=? AND at>? ORDER BY at").bind(loc,now-48*H).all()).results;
+  const rn=restockNotice(rows,loc,now);
+  if(lv==="empty"&&rn.notify&&!rn.alreadyNotified)
+    ctx.waitUntil(linePush(env,"🔴 "+l.bldg+" "+l.spot+" "+rn.why+"，請協助補貨。\n補完後掃補充端 QR Code 按「補好了」就完成標記。"));
   // 這筆回報造成「回報不一致」時，請 Claude 裁決（在背景跑，不會讓回報變慢）
   if(prev&&env.ANTHROPIC_API_KEY){
     const {results}=await env.DB.prepare("SELECT loc,lv,at FROM reports WHERE loc=? ORDER BY at DESC LIMIT 2").bind(loc).all();
-    if(status(results,loc,now+1).key==="conflict")ctx.waitUntil(arbitrate(env,loc).then(r=>{if(r.error)console.error("arbitrate:",r.error)}).catch(e=>console.error("arbitrate failed",e)));
+    if(status(results,loc,now+1).key==="conflict")ctx.waitUntil(arbitrate(env,loc,{push:rn.notify}).then(r=>{if(r.error)console.error("arbitrate:",r.error)}).catch(e=>console.error("arbitrate failed",e)));
   }
   return{report:{loc,lv,kinds,at:now}};
 }
