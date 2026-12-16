@@ -11,6 +11,8 @@ export function status(reports,id,now=Date.now(),rulings=[]){
   if(!rs.length)return{key:"none",label:"尚無回報",cls:"s-unk",rank:3,rs};
   const [a,b]=rs, age=now-a.at;
   if(age>STALE_H*H)return{key:"stale",label:"待確認",why:"超過 "+STALE_H+" 小時沒人回報，上次是「"+LEVEL[a.lv].t+"」",cls:"s-unk",rank:2,rs};
+  // 補充端 QR 碼的補貨登記：以補貨的人為準，不算回報不一致
+  if(a.restock)return{key:"full",label:LEVEL.full.t,why:"補貨人員 "+ago(a.at,now)+"補過貨",cls:LEVEL.full.cls,rank:0,rs};
   if(b&&a.lv!==b.lv&&a.at-b.at<CONFLICT_MIN*MIN&&(a.lv==="empty")!==(b.lv==="empty"))
   {
     const r=rulings.filter(x=>x.loc===id&&x.at>=a.at).pop(), v=r&&LEVEL[r.verdict];

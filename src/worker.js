@@ -66,15 +66,18 @@ function adminOnly(url,env,fn){
 }
 
 async function recent(env){
-  const {results}=await env.DB.prepare("SELECT loc,lv,kinds,at FROM reports WHERE at>? ORDER BY at")
+  const {results}=await env.DB.prepare("SELECT loc,lv,kinds,at,(device LIKE 'restock:%') AS restock FROM reports WHERE at>? ORDER BY at")
     .bind(Date.now()-WINDOW_D*24*60*MIN).all();
-  return results.map(r=>({...r,kinds:JSON.parse(r.kinds)}));
+  return results.map(r=>({...r,kinds:JSON.parse(r.kinds),restock:!!r.restock}));
 }
 
 async function postReport(req,env,ctx){
   let b;try{b=await req.json()}catch(e){return json({error:"格式錯誤"},400)}
   if(typeof b.device!=="string"||!/^[A-Za-z0-9-]{8,64}$/.test(b.device))return json({error:"缺少匿名代碼"},400);
-  const r=await addReport(env,ctx,{loc:b.loc,lv:b.lv,kinds:b.kinds,device:"web:"+b.device,via:"web"});
+  // 補充端 QR 碼（#s-）送來的補貨登記：device 加上 restock: 前綴，不用改資料表
+  const restock=b.restock===true;
+  if(restock&&b.lv!=="full")return json({error:"補貨登記只能標記為充足"},400);
+  const r=await addReport(env,ctx,{loc:b.loc,lv:b.lv,kinds:b.kinds,device:(restock?"restock:":"web:")+b.device,via:"web"});
   return json(r.error?{error:r.error}:{ok:true,report:r.report},r.status||200);
 }
 
@@ -91,8 +94,10 @@ async function addReport(env,ctx,{loc,lv,kinds,device,via}){
   const prev=await env.DB.prepare("SELECT lv FROM reports WHERE loc=? ORDER BY at DESC LIMIT 1").bind(loc).first();
   await env.DB.prepare("INSERT INTO reports (loc,lv,kinds,at,device,via) VALUES (?,?,?,?,?,?)")
     .bind(loc,lv,JSON.stringify(kinds),now,device,via).run();
+  if(device.startsWith("restock:")&&prev?.lv==="empty")
+    ctx.waitUntil(linePush(env,"✅ "+l.bldg+" "+l.spot+" 已經補貨完成。"));
   if(lv==="empty"&&prev?.lv!=="empty")
-    ctx.waitUntil(linePush(env,"🔴 "+l.bldg+" "+l.spot+" 有人回報已用完，請協助補貨。\n補完後掃同一張 QR Code（或在 LINE 回報）選「充足」就完成標記。"));
+    ctx.waitUntil(linePush(env,"🔴 "+l.bldg+" "+l.spot+" 有人回報已用完，請協助補貨。\n補完後掃補充端 QR Code 按「補好了」就完成標記。"));
   // 這筆回報造成「回報不一致」時，請 Claude 裁決（在背景跑，不會讓回報變慢）
   if(prev&&env.ANTHROPIC_API_KEY){
     const {results}=await env.DB.prepare("SELECT loc,lv,at FROM reports WHERE loc=? ORDER BY at DESC LIMIT 2").bind(loc).all();
