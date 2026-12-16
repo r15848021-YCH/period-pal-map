@@ -121,7 +121,7 @@ h2.area{font-size:17px;font-weight:900;margin:28px 0 0;color:var(--fg)}
   <nav class="tabs">
     <a href="#map" id="tab-map">即時總覽</a>
     <a href="#qr" id="tab-qr" hidden>各點 QR 碼</a>
-    <a href="#staff" id="tab-staff">工作人員</a>
+    <a href="#staff" id="tab-staff" hidden>工作人員</a>
   </nav>
 </div></header>
 <main class="wrap" id="app"></main>
@@ -180,7 +180,7 @@ async function checkStaff(k){
   try{return(await fetch(CONFIG.apiUrl+"/staff?key="+encodeURIComponent(k),{cache:"no-store"})).ok}catch(e){return false}
 }
 if(staffKey)staff=await checkStaff(staffKey);
-function setStaffTabs(){document.getElementById("tab-qr").hidden=!staff;document.getElementById("tab-staff").textContent=staff?"工作人員（已登入）":"工作人員"}
+function setStaffTabs(){document.getElementById("tab-qr").hidden=!staff;const t=document.getElementById("tab-staff");t.hidden=!staff;t.textContent="工作人員（已登入）"}
 setStaffTabs();
 function viewStaff(){
   if(staff){
@@ -231,7 +231,7 @@ function groups(st){
     .map(([b,xs])=>h("section",{class:"group"},h("h2",{},b+(xs[0].l.unit?"・"+xs[0].l.unit:"")),h("div",{class:"list"},...xs.sort((p,q)=>p.s.rank-q.s.rank).map(({l,s})=>
       h("div",{class:"row "+s.cls},h("span",{class:"dot","aria-hidden":"true"}),
         h("div",{class:"meta"},h("div",{class:"name"},(l.bldg.replace(b,"").trim()+" "+l.spot).trim()),
-          h("div",{class:"sub"},s.rs.length?h("span",{class:"t"},ago(s.rs[0].at)):"還沒有人回報"," ・ "+l.src+"提供"),
+          h("div",{class:"sub"},s.rs.length?h("span",{class:"t"},ago(s.rs[0].at)):"還沒有人回報"),
           s.why?h("div",{class:"sub"},s.why):null),
         h("div",{class:"row-right"},h("span",{class:"pill"},s.label),
           staff?h("a",{class:"go",href:"#r-"+l.id},"回報"):null,staff?h("a",{class:"go",href:"#s-"+l.id},"補貨"):null))))));

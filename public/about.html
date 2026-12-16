@@ -401,7 +401,7 @@ h1,h2,h3{text-wrap:balance}
   Promise.all(['/locs.json', '/sites.json'].map((u) => fetch(u).then((r) => r.json()))).then(([locs, sites]) => {
     document.getElementById('loc-count').textContent = locs.length;
     document.getElementById('fact-locs').textContent = locs.length;
-    document.getElementById('fact-partner').textContent = sites.filter((s) => s.src === '性工坊').length;
+    document.getElementById('fact-partner').textContent = sites.filter((s) => /性工坊/.test(s.src || '')).length;
   }).catch(() => {});
 
   /* ---------- 舞台一：補給路線 ----------
