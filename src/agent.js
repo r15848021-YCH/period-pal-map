@@ -43,7 +43,7 @@ export async function supplyStats(env,now=Date.now()){
     return{
       地點:l.bldg+" "+l.spot+"（"+l.unit+"）",
       回報筆數:rs.length,
-      各狀態筆數:Object.fromEntries(Object.entries(LEVEL).map(([k,v])=>[v.t,rs.filter(r=>r.lv===k).length])),
+      各狀態筆數:Object.fromEntries(Object.entries(LEVEL).map(([k,v])=>[v.t,rs.filter(r=>r.lv===k||(k==="full"&&r.lv==="low")).length])), // 舊的「剩少量」算有庫存
       透過LINE回報:rs.filter(r=>r.via==="line").length,
       變成已用完的次數:episodes,
       估計缺貨小時:+(emptyMs/H).toFixed(1),
@@ -228,7 +228,7 @@ const ARB_SYSTEM=`你是「好朋友 Pal」補給地圖的回報裁決員。同�
 notify 是你的建議（只記錄、給負責人參考）：較可能已用完、或無法判斷但最近有人說用完時，選 true；較可能還有時選 false。
 reason 用繁體中文一句話（40 字內），寫給同學和補貨窗口看，例如「最新兩筆來自不同人都說充足，較可能是剛補過貨」。不要提到回報者代號。`;
 const ARB_FORMAT={type:"json_schema",schema:{type:"object",additionalProperties:false,required:["verdict","notify","reason"],properties:{
-  verdict:{type:"string",enum:["full","low","empty","unknown"]},
+  verdict:{type:"string",enum:["full","empty","unknown"]},
   notify:{type:"boolean"},
   reason:{type:"string"},
 }}};
@@ -250,7 +250,7 @@ export async function arbitrate(env,loc,{now=Date.now()}={}){
   const {res,text}=await agentLoop(env,{system:ARB_SYSTEM,max_tokens:2000,format:ARB_FORMAT,messages:[{role:"user",content:prompt}]});
   if(res.stop_reason==="refusal")return{error:"模型拒絕回答"};
   let out;try{out=JSON.parse(text)}catch(e){return{error:"裁決格式錯誤",text}}
-  if(!["full","low","empty","unknown"].includes(out.verdict)||typeof out.notify!=="boolean"||typeof out.reason!=="string")return{error:"裁決格式錯誤",text};
+  if(!["full","empty","unknown"].includes(out.verdict)||typeof out.notify!=="boolean"||typeof out.reason!=="string")return{error:"裁決格式錯誤",text};
   const reason=out.reason.trim().slice(0,120);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS rulings (id INTEGER PRIMARY KEY AUTOINCREMENT, loc TEXT NOT NULL, at INTEGER NOT NULL, verdict TEXT NOT NULL, notify INTEGER NOT NULL, reason TEXT NOT NULL, model TEXT NOT NULL DEFAULT '')").run();
   // 裁決不自己發補貨通知：補貨通知只由 worker.js 的門檻規則（rules.js 的 restockNotice）發，
