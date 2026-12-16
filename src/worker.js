@@ -81,6 +81,8 @@ async function postReport(req,env,ctx){
   return json(r.error?{error:r.error}:{ok:true,report:r.report},r.status||200);
 }
 
+const EMPTY_NOTIFY=loc=>loc.startsWith("ntuge-")?3:1; // 幾次「已用完」回報才通知補貨群組
+
 // 網頁與 LINE 共用的寫入流程：檢查 → 5 分鐘冷卻 → 寫入 → 剛變成「已用完」就通知補貨群組
 async function addReport(env,ctx,{loc,lv,kinds,device,via}){
   const l=LOCS.find(x=>x.id===loc);
@@ -96,8 +98,13 @@ async function addReport(env,ctx,{loc,lv,kinds,device,via}){
     .bind(loc,lv,JSON.stringify(kinds),now,device,via).run();
   if(device.startsWith("restock:")&&prev?.lv==="empty")
     ctx.waitUntil(linePush(env,"✅ "+l.bldg+" "+l.spot+" 已經補貨完成。"));
-  if(lv==="empty"&&prev?.lv!=="empty")
-    ctx.waitUntil(linePush(env,"🔴 "+l.bldg+" "+l.spot+" 有人回報已用完，請協助補貨。\n補完後掃補充端 QR Code 按「補好了」就完成標記。"));
+  // 通知補貨群組：各大教學館（性工坊交換站）連續 3 次回報已用完才通知，其他點第 1 次就通知；同一段缺貨只通知一次
+  if(lv==="empty"){
+    const need=EMPTY_NOTIFY(loc);
+    const {results:last}=await env.DB.prepare("SELECT lv FROM reports WHERE loc=? ORDER BY at DESC LIMIT ?").bind(loc,need+1).all();
+    if(last.length>=need&&last.slice(0,need).every(r=>r.lv==="empty")&&last[need]?.lv!=="empty")
+      ctx.waitUntil(linePush(env,"🔴 "+l.bldg+" "+l.spot+(need>1?" 已經有 "+need+" 次回報":" 有人回報")+"已用完，請協助補貨。\n補完後掃補充端 QR Code 按「補好了」就完成標記。"));
+  }
   // 這筆回報造成「回報不一致」時，請 Claude 裁決（在背景跑，不會讓回報變慢）
   if(prev&&env.ANTHROPIC_API_KEY){
     const {results}=await env.DB.prepare("SELECT loc,lv,at FROM reports WHERE loc=? ORDER BY at DESC LIMIT 2").bind(loc).all();
