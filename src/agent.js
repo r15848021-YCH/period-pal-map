@@ -252,12 +252,32 @@ export async function arbitrate(env,loc,{push=true,now=Date.now()}={}){
   if(!["full","low","empty","unknown"].includes(out.verdict)||typeof out.notify!=="boolean"||typeof out.reason!=="string")return{error:"裁決格式錯誤",text};
   const reason=out.reason.trim().slice(0,120);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS rulings (id INTEGER PRIMARY KEY AUTOINCREMENT, loc TEXT NOT NULL, at INTEGER NOT NULL, verdict TEXT NOT NULL, notify INTEGER NOT NULL, reason TEXT NOT NULL, model TEXT NOT NULL DEFAULT '')").run();
-  await env.DB.prepare("INSERT INTO rulings (loc,at,verdict,notify,reason,model) VALUES (?,?,?,?,?,?)").bind(loc,now,out.verdict,out.notify?1:0,reason,res.model).run();
   const v=out.verdict==="unknown"?"無法判斷":LEVEL[out.verdict].t;
-  if(push&&out.notify){
+  const gate=notifyGate(rs,loc,now,await loadRulings(env,now-48*H));
+  const sent=push&&out.notify&&gate.ok;
+  await env.DB.prepare("INSERT INTO rulings (loc,at,verdict,notify,reason,model) VALUES (?,?,?,?,?,?)").bind(loc,now,out.verdict,sent?1:0,reason,res.model).run();
+  if(sent){
     const msg="⚖️ "+l.bldg+" "+l.spot+" 回報不一致\nAI 判斷：較可能是「"+v+"」\n理由："+reason+"\n\n請協助到現場確認，補完或確認後在 LINE 回報實際狀態。";
     await notify(env,msg);
     await email(env,"好朋友 Pal 回報不一致："+l.bldg+" "+l.spot,msg);
   }
-  return{loc,verdict:out.verdict,notify:out.notify,reason,model:res.model,reports:rows.length};
+  return{loc,verdict:out.verdict,notify:out.notify,sent,gate:gate.why,reason,model:res.model,reports:rows.length};
+}
+
+// 裁決的通知也要遵守補貨通知門檻，不能繞過：
+// - 各大教學館（性工坊交換站，ntuge-）要累積 3 次「已用完」回報，其他點 1 次
+// - 同一段缺貨只通知一次：門檻規則已經通知過（連續達到門檻），或之前的裁決已經通知過，就不再通知
+// 「一段缺貨」從最後一次補貨登記（補充端 QR 碼）之後算起，最多看 48 小時
+const EMPTY_NOTIFY=loc=>loc.startsWith("ntuge-")?3:1; // 和 src/worker.js 的門檻一致
+function notifyGate(rs,loc,now,rulings){
+  const need=EMPTY_NOTIFY(loc);
+  const lastRestock=Math.max(0,...rs.filter(r=>String(r.device).startsWith("restock:")).map(r=>r.at));
+  const since=rs.filter(r=>r.at>lastRestock);
+  const empties=since.filter(r=>r.lv==="empty").length;
+  if(empties<need)return{ok:false,why:"已用完回報 "+empties+" 次，未達通知門檻 "+need+" 次"};
+  let run=0,ruleFired=false;
+  for(const r of since){run=r.lv==="empty"?run+1:0;if(run>=need)ruleFired=true}
+  if(ruleFired)return{ok:false,why:"這段缺貨已由回報門檻通知過"};
+  if(rulings.some(x=>x.loc===loc&&x.notify&&x.at>lastRestock))return{ok:false,why:"這段缺貨之前的裁決已通知過"};
+  return{ok:true,why:"達門檻且尚未通知"};
 }
