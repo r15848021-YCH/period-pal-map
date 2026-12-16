@@ -1,6 +1,7 @@
 // 好朋友地圖 Cloudflare Worker
 // - 網頁：public/ 底下的檔案由 Cloudflare 直接提供
 // - /api/reports      GET 最近 7 天回報；POST 新增一筆回報
+// - /api/staff        檢查工作人員密碼（?key=STAFF_KEY 或 ADMIN_KEY）
 // - /api/export.csv   下載全部回報（需 ?key=ADMIN_KEY），給系辦與評鑑用
 // - /api/line         LINE Bot webhook：查詢各樓層狀態、在 LINE 裡回報、今日一題
 // - /api/config       給 LINE 內網頁（pal.html）的 LIFF ID
@@ -32,6 +33,7 @@ export default {
     if(p==="/api/export.csv"&&req.method==="GET")return exportCsv(url,env);
     if(p==="/api/line"&&req.method==="POST")return lineWebhook(req,env,ctx,url.origin);
     if(p==="/api/line/status"&&req.method==="GET")return lineStatus(env);
+    if(p==="/api/staff"&&req.method==="GET")return staffCheck(url,env);
     if(p==="/api/config"&&req.method==="GET")return json({liffId:env.LIFF_ID||""});
     if(p==="/api/progress"&&(req.method==="GET"||req.method==="PUT"))return progress(req,env);
     if(p==="/api/game-stats"&&req.method==="GET")return gameStats(url,env);
@@ -60,6 +62,12 @@ async function gamePage(req,env){
     .on("title",{element(e){e.setInnerContent(GAME_TITLE)}})
     .on("head",{element(e){e.append([tag("description",GAME_DESC,"name"),tag("og:type","website"),tag("og:title",GAME_TITLE),tag("og:description",GAME_DESC),tag("og:url",url.origin+"/game"),tag("og:locale","zh_TW"),tag("twitter:card","summary","name")].join(""),{html:true})}})
     .transform(res);
+}
+// 工作人員密碼（小橘、性工坊）：總覽頁開啟「工作人員模式」，才看得到每個點的回報、補貨連結與 QR 碼頁
+// 用 `npx wrangler secret put STAFF_KEY` 設定；沒設時先用 ADMIN_KEY
+function staffCheck(url,env){
+  const k=url.searchParams.get("key")||"", ok=[env.STAFF_KEY,env.ADMIN_KEY].filter(Boolean);
+  return ok.length&&ok.includes(k)?json({ok:true}):json({error:"密碼不正確"},401);
 }
 function adminOnly(url,env,fn){
   if(!env.ADMIN_KEY||url.searchParams.get("key")!==env.ADMIN_KEY)return json({error:"需要正確的 key"},401);

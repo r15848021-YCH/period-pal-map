@@ -120,7 +120,8 @@ h2.area{font-size:17px;font-weight:900;margin:28px 0 0;color:var(--fg)}
   <div class="brand"><h1 id="app-name">好朋友 Pal</h1><span>掃碼回報生理用品</span><a class="about" href="/about">關於好朋友 Pal →</a></div>
   <nav class="tabs">
     <a href="#map" id="tab-map">即時總覽</a>
-    <a href="#qr" id="tab-qr">各點 QR 碼</a>
+    <a href="#qr" id="tab-qr" hidden>各點 QR 碼</a>
+    <a href="#staff" id="tab-staff">工作人員</a>
   </nav>
 </div></header>
 <main class="wrap" id="app"></main>
@@ -170,6 +171,36 @@ const status=id=>rule(reports,id,Date.now(),rulings);
 const app=document.getElementById("app");
 const show=(...kids)=>app.replaceChildren(...kids.filter(k=>k!=null));
 let filter="all", area="all";
+// 工作人員模式：總覽頁預設只看各點狀態；輸入工作人員密碼後才顯示每個點的回報／補貨連結與 QR 碼頁
+// 同學回報請掃現場的 QR 碼（#r-），補貨的人用補充端 QR 碼（#s-），這兩頁不需要密碼
+let staffKey="";try{staffKey=localStorage.getItem(KEY+"-staff")||""}catch(e){}
+let staff=!LIVE;
+async function checkStaff(k){
+  if(!LIVE)return true;
+  try{return(await fetch(CONFIG.apiUrl+"/staff?key="+encodeURIComponent(k),{cache:"no-store"})).ok}catch(e){return false}
+}
+if(staffKey)staff=await checkStaff(staffKey);
+function setStaffTabs(){document.getElementById("tab-qr").hidden=!staff;document.getElementById("tab-staff").textContent=staff?"工作人員（已登入）":"工作人員"}
+setStaffTabs();
+function viewStaff(){
+  if(staff){
+    show(h("div",{class:"rep"},h("h2",{},"工作人員模式已開啟"),
+      h("p",{class:"note",style:"font-size:14px;color:var(--fg)"},"總覽頁會顯示每個點的「回報」與「補貨」連結，也可以打開各點 QR 碼頁。"),
+      h("a",{class:"link",href:"#map"},"到總覽頁"),h("br"),
+      LIVE?h("button",{class:"reset",onclick:()=>{staff=false;staffKey="";try{localStorage.removeItem(KEY+"-staff")}catch(e){}setStaffTabs();location.hash="#map"}},"登出工作人員模式"):null));
+    return;
+  }
+  const input=h("input",{id:"staffkey",type:"password",autocomplete:"current-password"}), err=h("p",{class:"note",role:"alert",style:"color:var(--out)"});
+  const btn=h("button",{class:"submit"},"登入");
+  const go=async()=>{btn.disabled=true;err.textContent="";const k=input.value.trim();
+    if(await checkStaff(k)){staff=true;staffKey=k;try{localStorage.setItem(KEY+"-staff",k)}catch(e){}setStaffTabs();location.hash="#map"}
+    else{err.textContent="密碼不正確，或暫時連不上。";btn.disabled=false}};
+  btn.addEventListener("click",go);input.addEventListener("keydown",e=>{if(e.key==="Enter")go()});
+  show(h("div",{class:"rep"},h("h2",{},"工作人員登入"),
+    h("p",{class:"note",style:"font-size:14px;color:var(--fg)"},"給專案成員與性工坊夥伴使用。登入後可以在總覽頁回報或標記任何一個點，並列印 QR 碼。"),
+    h("label",{class:"field",for:"staffkey"},h("span",{style:"font-size:13px;font-weight:700"},"工作人員密碼"),input),btn,err));
+  input.focus();
+}
 function h(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}for(const k of kids.flat())if(k!=null)e.append(k);return e}
 
 function viewMap(){
@@ -182,6 +213,7 @@ function viewMap(){
       h("div",{class:"stat"},h("b",{style:"color:var(--ok)"},String(n(["full","low"]))),h("small",{},"點有庫存")),
       h("div",{class:"stat"},h("b",{style:"color:var(--out)"},String(n(["empty"]))),h("small",{},"點已用完")),
       h("div",{class:"stat"},h("b",{style:"color:var(--unk)"},String(n(["stale","conflict","none"]))),h("small",{},"點待確認"))),
+    h("p",{class:"note"},"這是 "+new Date(loadedAt||Date.now()).toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Taipei"})+" 的各點狀態。"+(staff?"工作人員模式：每個點都可以回報或標記補貨。":"要回報狀況，請掃補給點旁邊的 QR 碼。")),
     h("div",{class:"filters"},
       ...[["all","全部區域"],["main","校總區"],["med","醫學院區"]].map(([k,t])=>h("button",{class:"chipbtn","aria-pressed":String(area===k),onclick:()=>{area=k;viewMap()}},t))),
     h("div",{class:"filters",style:"margin-top:8px"},
@@ -201,7 +233,8 @@ function groups(st){
         h("div",{class:"meta"},h("div",{class:"name"},(l.bldg.replace(b,"").trim()+" "+l.spot).trim()),
           h("div",{class:"sub"},s.rs.length?h("span",{class:"t"},ago(s.rs[0].at)):"還沒有人回報"," ・ "+l.src+"提供"),
           s.why?h("div",{class:"sub"},s.why):null),
-        h("div",{class:"row-right"},h("span",{class:"pill"},s.label),h("a",{class:"go",href:"#r-"+l.id},"回報")))))));
+        h("div",{class:"row-right"},h("span",{class:"pill"},s.label),
+          staff?h("a",{class:"go",href:"#r-"+l.id},"回報"):null,staff?h("a",{class:"go",href:"#s-"+l.id},"補貨"):null))))));
 }
 
 function viewReport(id){
@@ -297,14 +330,17 @@ function viewQR(){
 
 async function route(){
   const hs=location.hash.slice(1)||"map";
-  if(LIVE&&hs!=="qr"&&Date.now()-loadedAt>30e3){
+  if(LIVE&&hs!=="qr"&&hs!=="staff"&&Date.now()-loadedAt>30e3){
     if(!loadedAt)show(h("p",{class:"note",style:"margin-top:24px"},"載入中…"));
     await pull();
     if((location.hash.slice(1)||"map")!==hs)return; // 載入時已換頁，交給新的 route
   }
   document.getElementById("tab-map").toggleAttribute("aria-current",false);
   document.getElementById("tab-qr").toggleAttribute("aria-current",false);
-  if(hs.startsWith("r-"))viewReport(hs.slice(2));
+  document.getElementById("tab-staff").toggleAttribute("aria-current",false);
+  if(hs==="qr"&&!staff){location.hash="#staff";return}
+  if(hs==="staff"){document.getElementById("tab-staff").setAttribute("aria-current","page");viewStaff()}
+  else if(hs.startsWith("r-"))viewReport(hs.slice(2));
   else if(hs.startsWith("s-"))viewRestock(hs.slice(2));
   else if(hs==="qr"){document.getElementById("tab-qr").setAttribute("aria-current","page");viewQR()}
   else{document.getElementById("tab-map").setAttribute("aria-current","page");viewMap()}
