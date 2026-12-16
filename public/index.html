@@ -51,6 +51,7 @@ nav.tabs a:focus-visible,button:focus-visible,input:focus-visible{outline:2px so
 .chipbtn{font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
 .chipbtn[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .group{margin-top:20px}
+h2.area{font-size:17px;font-weight:900;margin:28px 0 0;color:var(--fg)}
 .group h2{font-size:13px;letter-spacing:.08em;color:var(--muted);margin:0 0 8px;font-weight:700}
 .list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
 .row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
@@ -134,6 +135,10 @@ const CONFIG={
 };
 // 補給點清單在 locs.json（網頁與 LINE Bot 共用）。id 會出現在 QR Code 網址裡，貼出去後就不要再改
 const LOCS=await fetch("./locs.json").then(r=>r.json());
+// 地點依校區分類：學生會宣傳後校總區的人最多，所以校總區排前面
+const SITES=await fetch("./sites.json").then(r=>r.json());
+const AREAS=[["main","校總區・各大教學館"],["med","醫學院區・公衛／醫圖／基醫"]];
+const siteOf=id=>SITES.find(s=>s.locs?.includes(id));
 const LIVE=!!CONFIG.apiUrl;
 const KEY="periodpal-demo-v2";
 
@@ -164,7 +169,7 @@ const status=id=>rule(reports,id,Date.now(),rulings);
 
 const app=document.getElementById("app");
 const show=(...kids)=>app.replaceChildren(...kids.filter(k=>k!=null));
-let filter="all";
+let filter="all", area="all";
 function h(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}for(const k of kids.flat())if(k!=null)e.append(k);return e}
 
 function viewMap(){
@@ -178,17 +183,22 @@ function viewMap(){
       h("div",{class:"stat"},h("b",{style:"color:var(--out)"},String(n(["empty"]))),h("small",{},"點已用完")),
       h("div",{class:"stat"},h("b",{style:"color:var(--unk)"},String(n(["stale","conflict","none"]))),h("small",{},"點待確認"))),
     h("div",{class:"filters"},
+      ...[["all","全部區域"],["main","校總區"],["med","醫學院區"]].map(([k,t])=>h("button",{class:"chipbtn","aria-pressed":String(area===k),onclick:()=>{area=k;viewMap()}},t))),
+    h("div",{class:"filters",style:"margin-top:8px"},
       ...[["all","全部地點"],["avail","只看有庫存"]].map(([k,t])=>h("button",{class:"chipbtn","aria-pressed":String(filter===k),onclick:()=>{filter=k;viewMap()}},t))),
-    ...groups(st.filter(x=>filter==="all"||["full","low"].includes(x.s.key)))
+    ...AREAS.filter(([k])=>area==="all"||area===k).flatMap(([k,name])=>{
+      const xs=st.filter(x=>siteOf(x.l.id)?.campus===k&&(filter==="all"||["full","low"].includes(x.s.key)));
+      return[h("h2",{class:"area"},name),...groups(xs)];
+    })
   );
 }
 function groups(st){
   if(!st.length)return[h("p",{class:"note"},"目前沒有回報有庫存的地點。可以切回「全部地點」看待確認的點。")];
-  const by={};st.forEach(x=>(by[x.l.bldg]??=[]).push(x));
+  const by={};st.forEach(x=>(by[siteOf(x.l.id)?.name||x.l.bldg]??=[]).push(x));
   return Object.entries(by)
     .map(([b,xs])=>h("section",{class:"group"},h("h2",{},b+(xs[0].l.unit?"・"+xs[0].l.unit:"")),h("div",{class:"list"},...xs.sort((p,q)=>p.s.rank-q.s.rank).map(({l,s})=>
       h("div",{class:"row "+s.cls},h("span",{class:"dot","aria-hidden":"true"}),
-        h("div",{class:"meta"},h("div",{class:"name"},l.spot),
+        h("div",{class:"meta"},h("div",{class:"name"},(l.bldg.replace(b,"").trim()+" "+l.spot).trim()),
           h("div",{class:"sub"},s.rs.length?h("span",{class:"t"},ago(s.rs[0].at)):"還沒有人回報"," ・ "+l.src+"提供"),
           s.why?h("div",{class:"sub"},s.why):null),
         h("div",{class:"row-right"},h("span",{class:"pill"},s.label),h("a",{class:"go",href:"#r-"+l.id},"回報")))))));
