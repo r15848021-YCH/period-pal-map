@@ -11,6 +11,7 @@
 // - /game            科普遊戲獨立網址：用 pal.html，只顯示遊戲與徽章，並換上分享預覽用的標題與說明
 // - scheduled         每週一 09:00（台北）自動跑每週摘要 Agent，見 wrangler.toml 的 [triggers]
 import LOCS from "../public/locs.json";
+import SITES from "../public/sites.json";
 import GAME from "../public/game.json";
 import {LEVEL,KINDS,COOLDOWN_MIN,MIN,status,ago} from "../public/rules.js";
 import {BADGES,merge,taipeiDay,dailyQuestion,dailyPool} from "../public/game-rules.js";
@@ -157,7 +158,7 @@ async function lineWebhook(req,env,ctx,origin){
 
 async function handleEvent(ev,env,ctx,origin){
   const inGroup=ev.source?.type==="group"||ev.source?.type==="room";
-  if(ev.type==="follow")return[text("你好！我是好朋友 Pal 🌙\n\n・找補給：查公衛學院大樓 1 到 7 樓哪裡有生理用品，也可以直接在這裡回報\n・我的紀錄：經期與心情，資料只存在你的手機\n・科普遊戲：闖關、一個月模擬、迷思是真是假\n\n點下方選單開始，或傳「今日一題」試試看。",menuQuick(env,origin))];
+  if(ev.type==="follow")return[text("你好！我是好朋友 Pal 🌙\n\n・找補給：查醫學院區（公衛、醫圖、基醫）和校總區各大教學館哪裡有生理用品，也可以直接在這裡回報\n・我的紀錄：經期與心情，資料只存在你的手機\n・科普遊戲：闖關、一個月模擬、迷思是真是假\n\n點下方選單開始，或傳「今日一題」試試看。",menuQuick(env,origin))];
   if(ev.type==="join")return[text("大家好！之後補給點被回報用完時，我會在這個群組通知。\n請管理者傳「群組ID」給我，把回覆的 ID 設定到 LINE_STAFF_TO。")];
   if(ev.type==="message"&&ev.message.type==="text"){
     const t=ev.message.text.trim();
@@ -171,6 +172,7 @@ async function handleEvent(ev,env,ctx,origin){
   if(ev.type==="postback"){
     const d=new URLSearchParams(ev.postback.data), loc=d.get("loc"), lv=d.get("lv");
     if(d.get("quiz"))return[await answerQuiz(env,ev,d.get("quiz"),Number(d.get("a")),origin)];
+    if(d.get("site"))return[pickSiteFloor(d.get("site"))];
     if(loc&&!lv)return[pickLevel(loc)];
     if(loc&&lv){
       const r=await addReport(env,ctx,{loc,lv,kinds:[],device:"line:"+await anonId(ev.source.userId||"",env.LINE_CHANNEL_SECRET),via:"line"});
@@ -185,14 +187,23 @@ async function handleEvent(ev,env,ctx,origin){
 async function summary(env,origin){
   const rs=await recent(env), now=Date.now();
   const lines=LOCS.map(l=>{const s=status(rs,l.id,now);return(DOT[s.key]||"⚪")+" "+l.bldg+" "+l.spot+"："+s.label+(s.rs.length?"（"+ago(s.rs[0].at,now)+"）":"")});
-  return text("公衛學院大樓生理用品現況\n\n"+lines.join("\n")+"\n\n⚪ 代表待確認或還沒人回報\n網頁版："+origin+"/",quick());
+  return text("好朋友 Pal 生理用品現況\n\n"+lines.join("\n")+"\n\n⚪ 代表待確認或還沒人回報\n網頁版："+origin+"/",quick());
 }
 
 const text=(t,quickReply)=>quickReply?{type:"text",text:t,quickReply}:{type:"text",text:t};
 const quick=()=>({items:[
   {type:"action",action:{type:"message",label:"查詢現況",text:"查詢"}},
   {type:"action",action:{type:"message",label:"我要回報",text:"回報"}}]});
-const pickFloor=()=>text("要回報哪一層？",{items:LOCS.map(l=>({type:"action",action:{type:"postback",label:(l.bldg+" "+l.spot).slice(0,20),data:"loc="+l.id,displayText:"回報 "+l.bldg+" "+l.spot}}))});
+// 回報：先選大樓，再選樓層（LINE 快速回覆最多 13 個按鈕，補給點超過 13 個時要分兩步）；只有一層的大樓直接跳到選狀況
+const REPORTABLE=SITES.filter(s=>s.locs?.length);
+const pickFloor=()=>text("要回報哪一棟？",{items:REPORTABLE.slice(0,13).map(s=>({type:"action",action:{type:"postback",label:s.name.slice(0,20),data:"site="+s.id,displayText:"回報 "+s.name}}))});
+function pickSiteFloor(id){
+  const s=REPORTABLE.find(x=>x.id===id);
+  if(!s)return text("找不到這棟大樓。");
+  if(s.locs.length===1)return pickLevel(s.locs[0]);
+  const ls=s.locs.map(i=>LOCS.find(l=>l.id===i)).filter(Boolean);
+  return text(s.name+"：要回報哪一層？",{items:ls.slice(0,13).map(l=>({type:"action",action:{type:"postback",label:(l.bldg.replace(s.name,"").trim()+" "+l.spot).slice(0,20),data:"loc="+l.id,displayText:"回報 "+l.bldg+" "+l.spot}}))});
+}
 function pickLevel(loc){
   const l=LOCS.find(x=>x.id===loc);
   if(!l)return text("找不到這個地點。");
