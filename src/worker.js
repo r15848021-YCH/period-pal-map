@@ -20,7 +20,7 @@ import {BADGES,merge,taipeiDay,dailyQuestion,dailyPool} from "../public/game-rul
 import {weeklySummary,supplyStats,gameStats as agentGameStats,askPal,arbitrate,loadRulings} from "./agent.js";
 
 const WINDOW_D=7;
-const DOT={full:"🟢",low:"🟡",empty:"🔴"};
+const DOT={full:"🟢",low:"🟢",empty:"🔴"};
 
 const json=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 
@@ -84,7 +84,7 @@ async function postReport(req,env,ctx){
   if(typeof b.device!=="string"||!/^[A-Za-z0-9-]{8,64}$/.test(b.device))return json({error:"缺少匿名代碼"},400);
   // 補充端 QR 碼（#s-）送來的補貨登記：device 加上 restock: 前綴，不用改資料表
   const restock=b.restock===true;
-  if(restock&&b.lv!=="full")return json({error:"補貨登記只能標記為充足"},400);
+  if(restock&&b.lv!=="full")return json({error:"補貨登記只能標記為有庫存"},400);
   const r=await addReport(env,ctx,{loc:b.loc,lv:b.lv,kinds:b.kinds,device:(restock?"restock:":"web:")+b.device,via:"web"});
   return json(r.error?{error:r.error}:{ok:true,report:r.report},r.status||200);
 }
@@ -102,7 +102,7 @@ async function overdueEmpty(env,now=Date.now()){
   }
 }
 
-// 網頁與 LINE 共用的寫入流程：檢查 → 5 分鐘冷卻 → 寫入 → 剛變成「已用完」就通知補貨群組
+// 網頁與 LINE 共用的寫入流程：檢查 → 5 分鐘冷卻 → 寫入 → 剛變成「無庫存」就通知補貨群組
 async function addReport(env,ctx,{loc,lv,kinds,device,via}){
   const l=LOCS.find(x=>x.id===loc);
   if(!l)return{error:"找不到這個地點",status:400};
