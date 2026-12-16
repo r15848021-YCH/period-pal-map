@@ -28,6 +28,8 @@ database_id = "c2af0eed-2d86-43f7-bf9e-15beb223d946"
 #   LINE_STAFF_TO              補貨群組的 ID（把 Bot 加進群組後傳「群組ID」取得）
 #   ANTHROPIC_API_KEY          Claude API 金鑰（每週摘要 Agent 用，console.anthropic.com 取得）
 #   LINE_OWNER_TO              （選填）接收每週摘要草稿的 LINE ID；沒設就送到補貨群組
+#   RESEND_API_KEY             （選填）resend.com 的 API key，每週摘要草稿寄 email 用
+#   EMAIL_TO                   （選填）收每週摘要草稿的 email（要和註冊 Resend 的信箱相同）
 
 # 預覽版（PR 的自動預覽，`wrangler preview`）用的資料庫。
 # 目前和正式版共用同一個 D1：在預覽版送出的回報與徽章會出現在正式地圖上。

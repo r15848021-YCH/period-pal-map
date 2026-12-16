@@ -124,7 +124,12 @@ export async function weeklySummary(env,{push=true,now=Date.now()}={}){
   const week=taipeiDay(now);
   await env.DB.prepare("INSERT INTO summaries (week,text,tools,model,at,status) VALUES (?,?,?,?,?,'draft') ON CONFLICT(week) DO UPDATE SET text=excluded.text,tools=excluded.tools,model=excluded.model,at=excluded.at,status='draft'")
     .bind(week,text,JSON.stringify(trace),res.model,now).run();
-  if(push)await notify(env,"📋 好朋友 Pal 每週摘要草稿（"+week+"）\n\n"+text+"\n\n這是 AI 草稿，確認內容正確後再公開或轉給補貨窗口。");
+  if(push){
+    const title="好朋友 Pal 每週摘要草稿（"+week+"）";
+    const body=text+"\n\n這是 AI 草稿，確認內容正確後再公開或轉給補貨窗口。";
+    await notify(env,"📋 "+title+"\n\n"+body);
+    await email(env,title,body);
+  }
   return{week,text,tools:trace,model:res.model};
 }
 
@@ -135,4 +140,14 @@ async function notify(env,t){
     headers:{"content-type":"application/json",authorization:"Bearer "+env.LINE_CHANNEL_ACCESS_TOKEN},
     body:JSON.stringify({to,messages:[{type:"text",text:t.slice(0,4900)}]})});
   if(!r.ok)console.error("LINE push failed",r.status,await r.text());
+}
+
+// 寄到負責人的 email（用 Resend；沒設 RESEND_API_KEY 或 EMAIL_TO 就不寄）
+// 沒有自己的網域時，寄件人用 onboarding@resend.dev，只能寄到註冊 Resend 的那個信箱。
+async function email(env,subject,t){
+  if(!env.RESEND_API_KEY||!env.EMAIL_TO)return;
+  const r=await fetch("https://api.resend.com/emails",{method:"POST",
+    headers:{"content-type":"application/json",authorization:"Bearer "+env.RESEND_API_KEY},
+    body:JSON.stringify({from:env.EMAIL_FROM||"好朋友 Pal <onboarding@resend.dev>",to:[env.EMAIL_TO],subject,text:t})});
+  if(!r.ok)console.error("email failed",r.status,await r.text());
 }
