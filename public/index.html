@@ -231,7 +231,7 @@ function groups(st){
     .map(([b,xs])=>h("section",{class:"group"},h("h2",{},b+(xs[0].l.unit?"・"+xs[0].l.unit:"")),h("div",{class:"list"},...xs.sort((p,q)=>p.s.rank-q.s.rank).map(({l,s})=>
       h("div",{class:"row "+s.cls},h("span",{class:"dot","aria-hidden":"true"}),
         h("div",{class:"meta"},h("div",{class:"name"},(l.bldg.replace(b,"").trim()+" "+l.spot).trim()),
-          h("div",{class:"sub"},s.rs.length?h("span",{class:"t"},ago(s.rs[0].at)):"還沒有人回報"," ・ "+l.src+"提供"),
+          h("div",{class:"sub"},s.rs.length?h("span",{class:"t"},ago(s.rs[0].at)):"還沒有人回報"),
           s.why?h("div",{class:"sub"},s.why):null),
         h("div",{class:"row-right"},h("span",{class:"pill"},s.label),
           staff?h("a",{class:"go",href:"#r-"+l.id},"回報"):null,staff?h("a",{class:"go",href:"#s-"+l.id},"補貨"):null))))));

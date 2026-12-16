@@ -635,7 +635,7 @@ function viewMap(){
     listHead,
     h("div",{class:"filters",style:"margin-top:0"},...[["all","全部站點"],["avail","只看有庫存"]].map(([k,t])=>h("button",{class:"chipbtn","aria-pressed":String(filter===k),onclick:()=>{filter=k;viewMap()}},t))),
     h("div",{class:"sites"},...sites.map(s=>siteCard(s,{status,floors:floorRows,onMap:x=>SM.focus(x.id)}))),
-    h("p",{class:"note",style:"margin-top:20px"},"各大教學館的交換站由性別平等工作坊負責補貨，1～4 樓都可以回報；5 樓的交換站目前沒有即時回報，以現場為準。"),
+    h("p",{class:"note",style:"margin-top:20px"},"各大教學館的交換站由總務處與性別平等工作坊負責補貨，1～4 樓都可以回報；5 樓的交換站目前沒有即時回報，以現場為準。"),
     h("p",{class:"note"},"要回報狀況，請掃補給點旁邊的 QR 碼。"));
   SM.attach();renderPick();
 }
@@ -646,7 +646,7 @@ function floorRows(site){
   return h("div",{class:"list"},...xs.sort((p,q)=>p.s.rank-q.s.rank).map(({l,s})=>
     h("div",{class:"row "+s.cls},h("span",{class:"dot","aria-hidden":"true"}),
       h("div",{class:"meta"},h("div",{class:"name"},(l.bldg.replace(site.name,"").trim()+" "+l.spot).trim()),
-        h("div",{class:"sub"},s.rs.length?h("span",{class:"t"},ago(s.rs[0].at)):"還沒有人回報",l.unit&&l.unit!==l.src?" ・ "+l.unit:""),
+        h("div",{class:"sub"},s.rs.length?h("span",{class:"t"},ago(s.rs[0].at)):"還沒有人回報"),
         s.why?h("div",{class:"sub"},s.why):null),
       h("div",{class:"row-right"},h("span",{class:"pill"},s.label)))));
 }
