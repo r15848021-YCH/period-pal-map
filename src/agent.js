@@ -7,7 +7,8 @@
 // 同一個檔案還有另外兩個 Agent：
 // - askPal：LINE 自然語言查詢。同學在 LINE 打「現在哪裡有衛生棉？」，Claude 用工具查即時狀態後白話回答
 // - arbitrate：矛盾回報裁決。一小時內有人說有、有人說沒有時，Claude 讀這個地點近期回報，
-//   判斷較可能的狀態、要不要通知補貨窗口，並寫下理由（存進 rulings 表，地圖上會顯示）
+//   判斷較可能的狀態、建議要不要通知補貨窗口，並寫下理由（存進 rulings 表，地圖上會顯示；
+//   實際的補貨通知只由門檻規則發，AI 不會另外通知）
 import Anthropic from "@anthropic-ai/sdk";
 import LOCS from "../public/locs.json";
 import SITES from "../public/sites.json";
@@ -224,7 +225,7 @@ const ARB_SYSTEM=`你是「好朋友 Pal」補給地圖的回報裁決員。同�
 - 來源：web 是掃 QR Code 回報，line 是在 LINE 裡回報，兩者可信度相同。
 - 資料不足時就選 unknown，不要硬猜。
 
-notify 的原則：較可能已用完、或無法判斷但最近有人說用完時，選 true（寧可多跑一趟，不要讓同學找不到）；較可能還有時選 false。
+notify 是你的建議（只記錄、給負責人參考）：較可能已用完、或無法判斷但最近有人說用完時，選 true；較可能還有時選 false。
 reason 用繁體中文一句話（40 字內），寫給同學和補貨窗口看，例如「最新兩筆來自不同人都說充足，較可能是剛補過貨」。不要提到回報者代號。`;
 const ARB_FORMAT={type:"json_schema",schema:{type:"object",additionalProperties:false,required:["verdict","notify","reason"],properties:{
   verdict:{type:"string",enum:["full","low","empty","unknown"]},
@@ -232,7 +233,7 @@ const ARB_FORMAT={type:"json_schema",schema:{type:"object",additionalProperties:
   reason:{type:"string"},
 }}};
 
-export async function arbitrate(env,loc,{push=true,now=Date.now()}={}){
+export async function arbitrate(env,loc,{now=Date.now()}={}){
   if(!env.ANTHROPIC_API_KEY)return{error:"沒有設定 ANTHROPIC_API_KEY"};
   const l=LOCS.find(x=>x.id===loc);
   if(!l)return{error:"找不到這個地點"};
@@ -252,12 +253,9 @@ export async function arbitrate(env,loc,{push=true,now=Date.now()}={}){
   if(!["full","low","empty","unknown"].includes(out.verdict)||typeof out.notify!=="boolean"||typeof out.reason!=="string")return{error:"裁決格式錯誤",text};
   const reason=out.reason.trim().slice(0,120);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS rulings (id INTEGER PRIMARY KEY AUTOINCREMENT, loc TEXT NOT NULL, at INTEGER NOT NULL, verdict TEXT NOT NULL, notify INTEGER NOT NULL, reason TEXT NOT NULL, model TEXT NOT NULL DEFAULT '')").run();
+  // 裁決不自己發補貨通知：補貨通知只由 worker.js 的門檻規則（rules.js 的 restockNotice）發，
+  // 避免同一段缺貨被通知兩次。AI 的建議（notify）記在 rulings 表，理由顯示在地圖上。
   await env.DB.prepare("INSERT INTO rulings (loc,at,verdict,notify,reason,model) VALUES (?,?,?,?,?,?)").bind(loc,now,out.verdict,out.notify?1:0,reason,res.model).run();
-  const v=out.verdict==="unknown"?"無法判斷":LEVEL[out.verdict].t;
-  if(push&&out.notify){
-    const msg="⚖️ "+l.bldg+" "+l.spot+" 回報不一致\nAI 判斷：較可能是「"+v+"」\n理由："+reason+"\n\n請協助到現場確認，補完或確認後在 LINE 回報實際狀態。";
-    await notify(env,msg);
-    await email(env,"好朋友 Pal 回報不一致："+l.bldg+" "+l.spot,msg);
-  }
   return{loc,verdict:out.verdict,notify:out.notify,reason,model:res.model,reports:rows.length};
 }
+
