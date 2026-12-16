@@ -630,12 +630,12 @@ function viewMap(){
     h("h2",{class:"sec"},"站點地圖"),
     h("button",{class:"sm-skip",type:"button",onclick:()=>{listHead.scrollIntoView({behavior:"smooth"});listHead.focus({preventScroll:true})}},"不方便使用地圖？跳到文字清單 ↓"),
     picker,SM.el,
-    h("div",{class:"sm-legend","aria-label":"圖例"},...[["s-full","有庫存"],["s-low","剩少量"],["s-empty","已用完"],["s-unk","待確認"],["s-partner","性工坊交換站（"+partners.length+" 處）"]].map(([c,t])=>h("span",{class:c},t))),
+    h("div",{class:"sm-legend","aria-label":"圖例"},...[["s-full","有庫存"],["s-low","剩少量"],["s-empty","已用完"],["s-unk","待確認"]].concat(partners.length?[["s-partner","合作站點（"+partners.length+" 處）"]]:[]).map(([c,t])=>h("span",{class:c},t))),
     pickBox,
     listHead,
     h("div",{class:"filters",style:"margin-top:0"},...[["all","全部站點"],["avail","只看有庫存"]].map(([k,t])=>h("button",{class:"chipbtn","aria-pressed":String(filter===k),onclick:()=>{filter=k;viewMap()}},t))),
     h("div",{class:"sites"},...sites.map(s=>siteCard(s,{status,floors:floorRows,onMap:x=>SM.focus(x.id)}))),
-    h("p",{class:"note",style:"margin-top:20px"},"性工坊交換站的資料取自性別平等工作坊的生理用品站點地圖，這些站點目前沒有即時回報，以現場為準。"),
+    h("p",{class:"note",style:"margin-top:20px"},"各大教學館的交換站由性別平等工作坊負責補貨，1～4 樓都可以回報；5 樓的交換站目前沒有即時回報，以現場為準。"),
     h("p",{class:"note"},"在補給點旁掃 QR 碼也能回報。",h("a",{class:"link",href:"./#qr"},"各點 QR 碼"),"（給補貨窗口張貼用）"));
   SM.attach();renderPick();
 }

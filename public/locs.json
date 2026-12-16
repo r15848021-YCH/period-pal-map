@@ -1,5 +1,25 @@
 [
   {"id":"cph-6f","bldg":"公衛學院大樓 6 樓","unit":"健康政策與管理研究所","spot":"女廁","src":"學院"},
   {"id":"medlib-2f","bldg":"醫學圖書館 2 樓","unit":"醫學院","spot":"女廁","src":"醫學院"},
-  {"id":"basicmed-4f","bldg":"基礎醫學大樓 4 樓","unit":"醫學院","spot":"女廁","src":"醫學院"}
+  {"id":"basicmed-4f","bldg":"基礎醫學大樓 4 樓","unit":"醫學院","spot":"女廁","src":"醫學院"},
+  {"id":"ntuge-boya-1f","bldg":"博雅教學館 1 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-boya-2f","bldg":"博雅教學館 2 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-boya-3f","bldg":"博雅教學館 3 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-boya-4f","bldg":"博雅教學館 4 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-putong-1f","bldg":"普通教學館 1 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-putong-2f","bldg":"普通教學館 2 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-putong-3f","bldg":"普通教學館 3 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-putong-4f","bldg":"普通教學館 4 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-zonghe-1f","bldg":"綜合教學館 1 樓","unit":"性工坊交換站","spot":"性別友善廁所","src":"性工坊"},
+  {"id":"ntuge-zonghe-2f","bldg":"綜合教學館 2 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-zonghe-3f","bldg":"綜合教學館 3 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-zonghe-4f","bldg":"綜合教學館 4 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-xinsheng-1f","bldg":"新生教學館 1 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-xinsheng-2f","bldg":"新生教學館 2 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-xinsheng-3f","bldg":"新生教學館 3 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-xinsheng-4f","bldg":"新生教學館 4 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-gongtong-1f","bldg":"共同教學館 1 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-gongtong-2f","bldg":"共同教學館 2 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-gongtong-3f","bldg":"共同教學館 3 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"},
+  {"id":"ntuge-gongtong-4f","bldg":"共同教學館 4 樓","unit":"性工坊交換站","spot":"女廁","src":"性工坊"}
 ]
