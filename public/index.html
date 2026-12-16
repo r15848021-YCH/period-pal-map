@@ -139,13 +139,13 @@ if(!device){device=(crypto.randomUUID?.()||Math.random().toString(36).slice(2)+D
 let mine={};try{mine=JSON.parse(localStorage.getItem(KEY+"-mine"))||{}}catch(e){}
 function markMine(id,at){mine[id]=at;try{localStorage.setItem(KEY+"-mine",JSON.stringify(mine))}catch(e){}}
 
-let loadedAt=0, loadErr=false;
+let loadedAt=0, loadErr=false, rulings=[];
 async function pull(){
   try{const r=await fetch(CONFIG.apiUrl+"/reports",{cache:"no-store"});if(!r.ok)throw new Error(r.status);
-    reports=(await r.json()).reports;loadedAt=Date.now();loadErr=false}
+    const j=await r.json();reports=j.reports;rulings=j.rulings||[];loadedAt=Date.now();loadErr=false}
   catch(e){loadErr=true}
 }
-const status=id=>rule(reports,id);
+const status=id=>rule(reports,id,Date.now(),rulings);
 
 const app=document.getElementById("app");
 const show=(...kids)=>app.replaceChildren(...kids.filter(k=>k!=null));

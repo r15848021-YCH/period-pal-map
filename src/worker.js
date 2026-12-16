@@ -8,13 +8,15 @@
 // - /api/game-stats   遊戲統計（需 ?key=ADMIN_KEY）：玩家數與各徽章人數，給成效指標用
 // - /api/agent/weekly 手動跑一次每週摘要 Agent（需 ?key=ADMIN_KEY；加 &push=0 只看結果、不推播）
 // - /api/agent/stats  只看 Agent 會讀到的統計，不呼叫 AI（需 ?key=ADMIN_KEY）
+// - /api/agent/ask    測試 LINE 自然語言查詢（需 ?key=ADMIN_KEY&q=問題）
+// - /api/agent/arbitrate 手動對一個地點跑矛盾裁決（需 ?key=ADMIN_KEY&loc=地點代號；加 &push=0 不通知）
 // - /game            科普遊戲獨立網址：用 pal.html，只顯示遊戲與徽章，並換上分享預覽用的標題與說明
 // - scheduled         每週一 09:00（台北）自動跑每週摘要 Agent，見 wrangler.toml 的 [triggers]
 import LOCS from "../public/locs.json";
 import GAME from "../public/game.json";
 import {LEVEL,KINDS,COOLDOWN_MIN,MIN,status,ago} from "../public/rules.js";
 import {BADGES,merge,taipeiDay,dailyQuestion,dailyPool} from "../public/game-rules.js";
-import {weeklySummary,supplyStats,gameStats as agentGameStats} from "./agent.js";
+import {weeklySummary,supplyStats,gameStats as agentGameStats,askPal,arbitrate,loadRulings} from "./agent.js";
 
 const WINDOW_D=7;
 const DOT={full:"🟢",low:"🟡",empty:"🔴"};
@@ -24,7 +26,7 @@ const json=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{"content
 export default {
   async fetch(req,env,ctx){
     const url=new URL(req.url), p=url.pathname;
-    if(p==="/api/reports"&&req.method==="GET")return json({reports:await recent(env)});
+    if(p==="/api/reports"&&req.method==="GET")return json({reports:await recent(env),rulings:await loadRulings(env)});
     if(p==="/api/reports"&&req.method==="POST")return postReport(req,env,ctx);
     if(p==="/api/export.csv"&&req.method==="GET")return exportCsv(url,env);
     if(p==="/api/line"&&req.method==="POST")return lineWebhook(req,env,ctx,url.origin);
@@ -34,6 +36,8 @@ export default {
     if(p==="/api/game-stats"&&req.method==="GET")return gameStats(url,env);
     if(p==="/api/agent/weekly"&&req.method==="GET")return adminOnly(url,env,async()=>json(await weeklySummary(env,{push:url.searchParams.get("push")!=="0"})));
     if(p==="/api/agent/stats"&&req.method==="GET")return adminOnly(url,env,async()=>json({supply:await supplyStats(env),game:await agentGameStats(env)}));
+    if(p==="/api/agent/ask"&&req.method==="GET")return adminOnly(url,env,async()=>json(await askPal(env,url.searchParams.get("q"))));
+    if(p==="/api/agent/arbitrate"&&req.method==="GET")return adminOnly(url,env,async()=>json(await arbitrate(env,url.searchParams.get("loc"),{push:url.searchParams.get("push")!=="0"})));
     if(p.startsWith("/api/"))return json({error:"not found"},404);
     if(p==="/game"||p==="/game/")return gamePage(req,env);
     return env.ASSETS.fetch(req);
@@ -88,6 +92,11 @@ async function addReport(env,ctx,{loc,lv,kinds,device,via}){
     .bind(loc,lv,JSON.stringify(kinds),now,device,via).run();
   if(lv==="empty"&&prev?.lv!=="empty")
     ctx.waitUntil(linePush(env,"🔴 "+l.bldg+" "+l.spot+" 有人回報已用完，請協助補貨。\n補完後掃同一張 QR Code（或在 LINE 回報）選「充足」就完成標記。"));
+  // 這筆回報造成「回報不一致」時，請 Claude 裁決（在背景跑，不會讓回報變慢）
+  if(prev&&env.ANTHROPIC_API_KEY){
+    const {results}=await env.DB.prepare("SELECT loc,lv,at FROM reports WHERE loc=? ORDER BY at DESC LIMIT 2").bind(loc).all();
+    if(status(results,loc,now+1).key==="conflict")ctx.waitUntil(arbitrate(env,loc).then(r=>{if(r.error)console.error("arbitrate:",r.error)}).catch(e=>console.error("arbitrate failed",e)));
+  }
   return{report:{loc,lv,kinds,at:now}};
 }
 
@@ -166,6 +175,12 @@ async function handleEvent(ev,env,ctx,origin){
     if(/今日一題|題目|問答/.test(t))return[quizMessage(dailyQuestion(GAME))];
     if(/遊戲|闖關|迷思|模擬|徽章|紀錄|經期|心情|選單/.test(t)&&!inGroup)return[text("點下面的按鈕，在 LINE 裡直接打開 👇",menuQuick(env,origin))];
     if(inGroup&&!t.includes("查詢"))return null; // 群組裡只回應指令，避免洗版
+    // 一對一聊天打的其他句子（例如「現在哪裡有 23cm 的？」）交給 Claude 回答；失敗或沒設金鑰就回總覽
+    if(!inGroup&&t!=="查詢"&&env.ANTHROPIC_API_KEY){
+      loading(env,ev.source.userId);
+      try{const r=await askPal(env,t);if(r.text)return[text(r.text,quick())];console.error("askPal:",r.error)}
+      catch(e){console.error("askPal failed",e)}
+    }
     return[await summary(env,origin)];
   }
   if(ev.type==="postback"){
@@ -224,6 +239,13 @@ const menuQuick=(env,origin)=>({items:[
   {type:"action",action:{type:"uri",label:"科普遊戲",uri:palUrl(env,origin,"game")}},
   {type:"action",action:{type:"message",label:"今日一題",text:"今日一題"}}]});
 
+// 顯示「輸入中」動畫，讓同學知道 Bot 在想（只有一對一聊天有效）
+function loading(env,chatId){
+  if(!chatId||!env.LINE_CHANNEL_ACCESS_TOKEN)return;
+  fetch("https://api.line.me/v2/bot/chat/loading/start",{method:"POST",
+    headers:{"content-type":"application/json",authorization:"Bearer "+env.LINE_CHANNEL_ACCESS_TOKEN},
+    body:JSON.stringify({chatId,loadingSeconds:20})}).catch(()=>{});
+}
 async function lineReply(env,replyToken,messages){
   await lineApi(env,"reply",{replyToken,messages});
 }

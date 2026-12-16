@@ -372,17 +372,17 @@ function seedMap(){const n=Date.now();return[
   {loc:"medlib-2f",lv:"low",at:n-25*MIN},
   {loc:"basicmed-4f",lv:"empty",at:n-20*MIN}
 ].map(r=>({...r,demo:true}))}
-let reports=LIVE?[]:seedMap(), loadedAt=0, loadErr=false;
+let reports=LIVE?[]:seedMap(), loadedAt=0, loadErr=false, rulings=[];
 let device;try{device=localStorage.getItem(MKEY+"-device")}catch(e){}
 if(!device){device=(crypto.randomUUID?.()||Math.random().toString(36).slice(2)+Date.now().toString(36));try{localStorage.setItem(MKEY+"-device",device)}catch(e){}}
 let mine=load(MKEY+"-mine")||{};
 function markMine(id,at){mine[id]=at;store(MKEY+"-mine",mine)}
 async function pull(){
   try{const r=await fetch(CONFIG.apiUrl+"/reports",{cache:"no-store"});if(!r.ok)throw new Error(r.status);
-    reports=(await r.json()).reports;loadedAt=Date.now();loadErr=false}
+    const j=await r.json();reports=j.reports;rulings=j.rulings||[];loadedAt=Date.now();loadErr=false}
   catch(e){loadErr=true}
 }
-const status=id=>rule(reports,id);
+const status=id=>rule(reports,id,Date.now(),rulings);
 
 // ===== LINE（LIFF）與遊戲進度 =====
 // 進度先存在這支手機；從 LINE 開啟時再和伺服器合併，換手機也找得回徽章
