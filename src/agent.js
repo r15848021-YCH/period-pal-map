@@ -7,7 +7,8 @@
 // 同一個檔案還有另外兩個 Agent：
 // - askPal：LINE 自然語言查詢。同學在 LINE 打「現在哪裡有衛生棉？」，Claude 用工具查即時狀態後白話回答
 // - arbitrate：矛盾回報裁決。一小時內有人說有、有人說沒有時，Claude 讀這個地點近期回報，
-//   判斷較可能的狀態、要不要通知補貨窗口，並寫下理由（存進 rulings 表，地圖上會顯示）
+//   判斷較可能的狀態、建議要不要通知補貨窗口，並寫下理由（存進 rulings 表，地圖上會顯示；
+//   實際的補貨通知只由門檻規則發，AI 不會另外通知）
 import Anthropic from "@anthropic-ai/sdk";
 import LOCS from "../public/locs.json";
 import SITES from "../public/sites.json";
@@ -224,7 +225,7 @@ const ARB_SYSTEM=`你是「好朋友 Pal」補給地圖的回報裁決員。同�
 - 來源：web 是掃 QR Code 回報，line 是在 LINE 裡回報，兩者可信度相同。
 - 資料不足時就選 unknown，不要硬猜。
 
-notify 的原則：較可能已用完、或無法判斷但最近有人說用完時，選 true（寧可多跑一趟，不要讓同學找不到）；較可能還有時選 false。
+notify 是你的建議（只記錄、給負責人參考）：較可能已用完、或無法判斷但最近有人說用完時，選 true；較可能還有時選 false。
 reason 用繁體中文一句話（40 字內），寫給同學和補貨窗口看，例如「最新兩筆來自不同人都說充足，較可能是剛補過貨」。不要提到回報者代號。`;
 const ARB_FORMAT={type:"json_schema",schema:{type:"object",additionalProperties:false,required:["verdict","notify","reason"],properties:{
   verdict:{type:"string",enum:["full","low","empty","unknown"]},
@@ -232,7 +233,7 @@ const ARB_FORMAT={type:"json_schema",schema:{type:"object",additionalProperties:
   reason:{type:"string"},
 }}};
 
-export async function arbitrate(env,loc,{push=true,now=Date.now()}={}){
+export async function arbitrate(env,loc,{now=Date.now()}={}){
   if(!env.ANTHROPIC_API_KEY)return{error:"沒有設定 ANTHROPIC_API_KEY"};
   const l=LOCS.find(x=>x.id===loc);
   if(!l)return{error:"找不到這個地點"};
@@ -252,32 +253,9 @@ export async function arbitrate(env,loc,{push=true,now=Date.now()}={}){
   if(!["full","low","empty","unknown"].includes(out.verdict)||typeof out.notify!=="boolean"||typeof out.reason!=="string")return{error:"裁決格式錯誤",text};
   const reason=out.reason.trim().slice(0,120);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS rulings (id INTEGER PRIMARY KEY AUTOINCREMENT, loc TEXT NOT NULL, at INTEGER NOT NULL, verdict TEXT NOT NULL, notify INTEGER NOT NULL, reason TEXT NOT NULL, model TEXT NOT NULL DEFAULT '')").run();
-  const v=out.verdict==="unknown"?"無法判斷":LEVEL[out.verdict].t;
-  const gate=notifyGate(rs,loc,now,await loadRulings(env,now-48*H));
-  const sent=push&&out.notify&&gate.ok;
-  await env.DB.prepare("INSERT INTO rulings (loc,at,verdict,notify,reason,model) VALUES (?,?,?,?,?,?)").bind(loc,now,out.verdict,sent?1:0,reason,res.model).run();
-  if(sent){
-    const msg="⚖️ "+l.bldg+" "+l.spot+" 回報不一致\nAI 判斷：較可能是「"+v+"」\n理由："+reason+"\n\n請協助到現場確認，補完或確認後在 LINE 回報實際狀態。";
-    await notify(env,msg);
-    await email(env,"好朋友 Pal 回報不一致："+l.bldg+" "+l.spot,msg);
-  }
-  return{loc,verdict:out.verdict,notify:out.notify,sent,gate:gate.why,reason,model:res.model,reports:rows.length};
+  // 裁決不自己發補貨通知：補貨通知只由 worker.js 的門檻規則（rules.js 的 restockNotice）發，
+  // 避免同一段缺貨被通知兩次。AI 的建議（notify）記在 rulings 表，理由顯示在地圖上。
+  await env.DB.prepare("INSERT INTO rulings (loc,at,verdict,notify,reason,model) VALUES (?,?,?,?,?,?)").bind(loc,now,out.verdict,out.notify?1:0,reason,res.model).run();
+  return{loc,verdict:out.verdict,notify:out.notify,reason,model:res.model,reports:rows.length};
 }
 
-// 裁決的通知也要遵守補貨通知門檻，不能繞過：
-// - 各大教學館（性工坊交換站，ntuge-）要累積 3 次「已用完」回報，其他點 1 次
-// - 同一段缺貨只通知一次：門檻規則已經通知過（連續達到門檻），或之前的裁決已經通知過，就不再通知
-// 「一段缺貨」從最後一次補貨登記（補充端 QR 碼）之後算起，最多看 48 小時
-const EMPTY_NOTIFY=loc=>loc.startsWith("ntuge-")?3:1; // 和 src/worker.js 的門檻一致
-function notifyGate(rs,loc,now,rulings){
-  const need=EMPTY_NOTIFY(loc);
-  const lastRestock=Math.max(0,...rs.filter(r=>String(r.device).startsWith("restock:")).map(r=>r.at));
-  const since=rs.filter(r=>r.at>lastRestock);
-  const empties=since.filter(r=>r.lv==="empty").length;
-  if(empties<need)return{ok:false,why:"已用完回報 "+empties+" 次，未達通知門檻 "+need+" 次"};
-  let run=0,ruleFired=false;
-  for(const r of since){run=r.lv==="empty"?run+1:0;if(run>=need)ruleFired=true}
-  if(ruleFired)return{ok:false,why:"這段缺貨已由回報門檻通知過"};
-  if(rulings.some(x=>x.loc===loc&&x.notify&&x.at>lastRestock))return{ok:false,why:"這段缺貨之前的裁決已通知過"};
-  return{ok:true,why:"達門檻且尚未通知"};
-}
