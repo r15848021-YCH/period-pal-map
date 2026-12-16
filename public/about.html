@@ -51,24 +51,30 @@ h1,h2,h3{text-wrap:balance}
 .btn-solid:hover{background:#a52d5c;border-color:#a52d5c}
 .btn-ghost{background:transparent;color:var(--ink)}
 .btn-ghost:hover{background:var(--ink);color:var(--paper)}
-.btn:active{transform:scale(.98)}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:translateY(0) scale(.98)}
 
 /* ---------- nav ---------- */
 .nav{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:4px;padding:6px 6px 6px 18px;border-radius:999px;background:rgb(255 253 245 / .86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgb(43 29 35 / .08);box-shadow:0 6px 24px -12px rgb(43 29 35 / .25);width:max-content;max-width:calc(100vw - 24px)}
 .nav b{font-weight:900;font-size:15px;margin-right:10px;white-space:nowrap}
 .nav a{text-decoration:none;font-size:14px;padding:7px 12px;border-radius:999px;color:var(--muted);white-space:nowrap}
 .nav a:hover{color:var(--ink)}
-.nav a.cta{background:var(--ink);color:var(--paper);font-weight:700}
-@media (max-width:600px){.nav .opt{display:none}}
+.nav a.cta{background:var(--accent);color:#fff;font-weight:700}
+.nav a.cta:hover{background:#a52d5c;color:#fff}
+@media (max-width:600px){
+  .nav .opt{display:none}
+  .nav{left:12px;right:12px;transform:none;width:auto;max-width:none;justify-content:space-between;background:rgb(255 253 245 / .96)}
+  .nav a.cta{min-height:44px;display:inline-flex;align-items:center;padding:0 18px}
+}
 
 /* ---------- hero ---------- */
 .hero{min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:120px clamp(20px,6vw,96px) 40px;position:relative}
 .hero h1{font-size:clamp(46px,8vw,112px);font-weight:900;line-height:1.02;letter-spacing:-0.04em;margin:18px 0 0}
 .hero h1 .serif{font-size:1.04em}
 .hero .lede{font-size:clamp(17px,1.6vw,20px);max-width:30em}
-.hero-shot{position:absolute;right:clamp(40px,8vw,140px);top:50%;width:clamp(230px,21vw,320px);transform:translateY(-46%) rotate(4deg);border-radius:32px;overflow:hidden;box-shadow:0 40px 80px -40px rgb(43 29 35 / .45),inset 0 0 0 1px rgb(43 29 35 / .08);background:var(--card);opacity:0;animation:in-shot 1.2s .3s var(--ease) forwards}
+.hero-shot{position:absolute;right:clamp(40px,8vw,140px);top:50%;width:clamp(260px,24vw,360px);transform:translateY(-50%);border-radius:32px;overflow:hidden;box-shadow:0 40px 80px -40px rgb(43 29 35 / .45),inset 0 0 0 1px rgb(43 29 35 / .08);background:var(--card);opacity:0;animation:in-shot 1.2s .3s var(--ease) forwards}
 .hero-shot img{width:100%;height:auto;aspect-ratio:390/700;object-fit:cover;object-position:top}
-@keyframes in-shot{from{opacity:0;transform:translateY(-40%) rotate(7deg)}to{opacity:1;transform:translateY(-46%) rotate(4deg)}}
+@keyframes in-shot{from{opacity:0;transform:translateY(-44%)}to{opacity:1;transform:translateY(-50%)}}
 @media (max-width:1100px){.hero-shot{display:none}}
 .hero-foot{position:absolute;left:clamp(20px,6vw,96px);right:clamp(20px,6vw,96px);bottom:28px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .hero-in{opacity:0;transform:translate3d(0,22px,0);animation:in .9s var(--ease) forwards}
@@ -154,17 +160,19 @@ h1,h2,h3{text-wrap:balance}
 @media (max-width:900px){.facts{grid-template-columns:1fr}}
 
 .close{background:var(--accent);color:#fff;padding:clamp(80px,10vw,140px) clamp(20px,6vw,96px) 40px;overflow:hidden}
-.close .eyebrow{color:#ffe3ec}
+.close .eyebrow{color:#fff}
+.close :focus-visible{outline-color:#fff}
 .close .h-sec{color:#fff}
-.close .lede{color:#ffe6ee}
+.close .lede{color:#fff}
 .close .btn-solid{background:#fff;border-color:#fff;color:var(--accent)}
 .close .btn-solid:hover{background:var(--paper)}
 .close .btn-ghost{border-color:#fff;color:#fff}
 .close .btn-ghost:hover{background:#fff;color:var(--accent)}
 .wordmark{display:inline-block;font-weight:900;line-height:.9;letter-spacing:-0.04em;white-space:nowrap;margin:clamp(64px,9vw,120px) 0 0;color:#fff;opacity:.95;font-size:22vw}
-.foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:28px;padding-top:20px;border-top:1px solid rgb(255 255 255 / .25);font-size:13px;color:#ffe6ee}
+.foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:28px;padding-top:20px;border-top:1px solid rgb(255 255 255 / .25);font-size:13px;color:#fff}
 .foot a{color:#fff}
-.foot nav{display:flex;gap:16px;flex-wrap:wrap}
+.foot nav{display:flex;gap:4px 16px;flex-wrap:wrap}
+.foot nav a{display:inline-flex;align-items:center;min-height:44px}
 
 /* ---------- reveals ---------- */
 .js [data-reveal]{opacity:0;transform:translate3d(0,24px,0);transition:opacity .8s var(--ease),transform .8s var(--ease);transition-delay:calc(var(--i,0) * 70ms)}
@@ -335,13 +343,11 @@ h1,h2,h3{text-wrap:balance}
 
 <!-- ================= 結尾 ================= -->
 <section class="close" id="start" aria-labelledby="start-title">
-  <p class="eyebrow" data-reveal>開始使用</p>
-  <h2 class="h-sec" id="start-title" data-reveal style="--i:1">下次好朋友來，<br>先看一眼地圖。</h2>
-  <p class="lede" data-reveal style="--i:2">在 LINE 加入好朋友 Pal，就能找補給、記經期、玩科普遊戲。只想先試試題目，也可以直接在網頁上玩。</p>
-  <div class="btns" data-reveal style="--i:3">
+  <h2 class="h-sec" id="start-title" data-reveal>下次好朋友來，<br>先看一眼地圖。</h2>
+  <p class="lede" data-reveal style="--i:1">在 LINE 加入好朋友 Pal，就能找補給、記經期、玩科普遊戲。只想先試試題目，也可以直接在網頁上玩。</p>
+  <div class="btns" data-reveal style="--i:2">
     <a class="btn btn-solid" href="https://liff.line.me/2012205207-LsQ1jRQE">在 LINE 打開好朋友 Pal</a>
     <a class="btn btn-ghost" href="/game">玩科普遊戲</a>
-    <a class="btn btn-ghost" href="/">看即時補給總覽</a>
   </div>
   <span class="wordmark" aria-hidden="true">好朋友 Pal</span>
   <footer class="foot">
