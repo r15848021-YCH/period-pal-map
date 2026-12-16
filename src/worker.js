@@ -187,10 +187,13 @@ async function lineWebhook(req,env,ctx,origin){
   if(!env.LINE_CHANNEL_SECRET||!await validSignature(body,req.headers.get("x-line-signature"),env.LINE_CHANNEL_SECRET))
     return new Response("bad signature",{status:401});
   const {events=[]}=JSON.parse(body);
-  for(const ev of events){
-    try{const msgs=await handleEvent(ev,env,ctx,origin);if(msgs&&ev.replyToken)await lineReply(env,ev.replyToken,msgs)}
-    catch(e){console.error("LINE event failed",e)}
-  }
+  // 先回 200 給 LINE，再在背景處理：問 Claude 要十幾秒，LINE 等不及會斷線，Worker 一斷線就整個停掉、什麼都沒回
+  ctx.waitUntil((async()=>{
+    for(const ev of events){
+      try{const msgs=await handleEvent(ev,env,ctx,origin);if(msgs&&ev.replyToken)await lineReply(env,ev.replyToken,msgs)}
+      catch(e){console.error("LINE event failed",e)}
+    }
+  })());
   return new Response("ok");
 }
 
@@ -208,7 +211,10 @@ async function handleEvent(ev,env,ctx,origin){
     // 一對一聊天打的其他句子（例如「現在哪裡有 23cm 的？」）交給 Claude 回答；失敗或沒設金鑰就回總覽
     if(!inGroup&&t!=="查詢"&&env.ANTHROPIC_API_KEY){
       loading(env,ev.source.userId);
-      try{const r=await askPal(env,t);if(r.text)return[text(r.text,quick())];console.error("askPal:",r.error)}
+      try{
+        // 最多等 25 秒（背景工作上限 30 秒），超過就回總覽
+        const r=await Promise.race([askPal(env,t),new Promise(ok=>setTimeout(()=>ok({error:"逾時"}),25e3))]);
+        if(r.text)return[text(r.text,quick())];console.error("askPal:",r.error)}
       catch(e){console.error("askPal failed",e)}
     }
     return[await summary(env,origin)];
