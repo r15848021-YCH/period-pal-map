@@ -5,7 +5,7 @@
 // Agent 只讀補給回報與匿名遊戲統計，讀不到任何經期或心情紀錄（那些只存在使用者手機）。
 //
 // 同一個檔案還有另外兩個 Agent：
-// - askPal：LINE 自然語言查詢。同學在 LINE 打「現在哪裡有 23cm 的？」，Claude 用工具查即時狀態後白話回答
+// - askPal：LINE 自然語言查詢。同學在 LINE 打「現在哪裡有衛生棉？」，Claude 用工具查即時狀態後白話回答
 // - arbitrate：矛盾回報裁決。一小時內有人說有、有人說沒有時，Claude 讀這個地點近期回報，
 //   判斷較可能的狀態、要不要通知補貨窗口，並寫下理由（存進 rulings 表，地圖上會顯示）
 import Anthropic from "@anthropic-ai/sdk";
@@ -29,14 +29,12 @@ export async function supplyStats(env,now=Date.now()){
     const rs=results.filter(r=>r.loc===l.id);
     const start=before.find(b=>b.loc===l.id);
     let state=start?.lv||null, t=since, emptyMs=0, episodes=0, conflicts=0, maxGap=0, last=start?.at||null;
-    const kinds={};
     rs.forEach((r,i)=>{
       if(state==="empty")emptyMs+=r.at-t;
       if(r.lv==="empty"&&state!=="empty")episodes++;
       const p=rs[i-1];
       if(p&&p.lv!==r.lv&&r.at-p.at<CONFLICT_MIN*MIN&&(p.lv==="empty")!==(r.lv==="empty"))conflicts++;
       if(last)maxGap=Math.max(maxGap,r.at-Math.max(last,since));
-      for(const k of safeKinds(r.kinds))kinds[k]=(kinds[k]||0)+1;
       state=r.lv;t=r.at;last=r.at;
     });
     if(state==="empty")emptyMs+=now-t;
@@ -51,7 +49,6 @@ export async function supplyStats(env,now=Date.now()){
       一小時內矛盾次數:conflicts,
       最長無人回報小時:last?+(maxGap/H).toFixed(1):null,
       目前狀態:state?LEVEL[state].t:"尚無回報",
-      回報時勾選看到的種類:kinds,
     };
   });
   return{期間:taipeiDay(since)+" 至 "+taipeiDay(now),總回報筆數:results.length,說明:"估計缺貨小時＝狀態為「已用完」到下一筆非用完回報之間的時間；回報稀少時會高估或低估。",地點:locs};
@@ -184,14 +181,13 @@ async function liveStatus(env,now=Date.now()){
       說明:s.why||null,
       最後回報:s.rs.length?ago(s.rs[0].at,now):"從來沒有人回報",
       最近24小時回報筆數:day.length,
-      最近一次有勾選的種類:(s.rs.find(r=>r.kinds.length)||{}).kinds||[],
     };
   });
 }
 
 // ===== LINE 自然語言查詢 =====
 const ASK_TOOLS=[
-  {name:"get_live_status",description:"讀取可即時回報的補給點（公衛學院大樓 6 樓、醫學圖書館 2 樓、基礎醫學大樓 4 樓）現在的狀態、最後回報時間、最近一次回報勾選看到的種類（護墊、17.5cm、23cm）。",
+  {name:"get_live_status",description:"讀取可即時回報的補給點（公衛學院大樓 6 樓、醫學圖書館 2 樓、基礎醫學大樓 4 樓）現在的狀態、最後回報時間、最近 24 小時回報筆數。",
    input_schema:{type:"object",properties:{},additionalProperties:false}},
   {name:"get_exchange_stations",description:"讀取性工坊在校總區設的交換站（博雅、普通、綜合、新生等教學館）的位置與補充時間。交換站沒有即時回報，只能說明位置。",
    input_schema:{type:"object",properties:{},additionalProperties:false}},
@@ -200,7 +196,7 @@ const ASK_SYSTEM=`你是「好朋友 Pal」LINE 官方帳號裡的小幫手，�
 回答前先用工具查資料，只能根據工具回傳的內容回答，不要猜測或補上沒有的資訊。規則：
 - 用繁體中文，口語、溫暖、簡短（150 字內），純文字，不用 Markdown（會顯示在 LINE 上）。
 - 狀態是「已用完」「待確認」「回報不一致」或很久沒人回報時，要老實說不確定，並給下一個最近的選擇。
-- 種類只知道「最近一次回報勾選看到的」，要說明這是某某時間的回報，不保證現在還有。
+- 系統只記錄「有沒有」，沒有種類或尺寸資料；被問到特定種類或尺寸時，說明只知道有沒有，種類要到現場看。
 - 醫學院區（公衛、醫圖、基醫）有即時狀態；校總區只有性工坊交換站，沒有即時狀態。
 - 問題和找生理用品無關時（例如經痛、經期健康），簡短說你只能幫忙找補給，建議打開選單裡的「科普遊戲」，身體不舒服請找校醫或醫師。
 - 結尾可以提醒：找到後幫忙在 LINE 傳「回報」，下一位同學就查得到。`;
@@ -246,7 +242,6 @@ export async function arbitrate(env,loc,{push=true,now=Date.now()}={}){
   const rows=rs.map(r=>({
     時間:new Date(r.at).toLocaleString("sv-SE",{timeZone:"Asia/Taipei"}).slice(5,16)+"（"+ago(r.at,now)+"）",
     狀態:LEVEL[r.lv].t,
-    勾選看到的種類:r.kinds,
     來源:r.via,
     回報者:who[r.device]||=("ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Object.keys(who).length]||"其他"),
   }));
