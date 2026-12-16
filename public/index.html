@@ -96,7 +96,7 @@ nav.tabs a:focus-visible,button:focus-visible,input:focus-visible{outline:2px so
 .reset{font:inherit;font-size:12px;background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;padding:0;margin-top:24px}
 @media (prefers-reduced-motion:no-preference){.choice,.chipbtn{transition:border-color .15s,background .15s}}
 
-/* 回報頁小修（taste-skill）：回上一頁、選項回饋、勾選記號、44px 點擊區 */
+/* 回報頁小修（taste-skill）：回上一頁、選項回饋、勾選記號 */
 .rep .back{display:inline-flex;align-items:center;min-height:44px;margin-top:8px;font-size:14px;color:var(--muted);text-decoration:none;font-weight:500}
 .rep .back:hover{color:var(--accent)}
 .rep h2{margin-top:4px}
@@ -105,7 +105,6 @@ nav.tabs a:focus-visible,button:focus-visible,input:focus-visible{outline:2px so
 .choice:active{transform:scale(.99)}
 .choice::after{content:"";margin-left:auto;width:24px;height:24px;flex:none;border-radius:50%;border:2px solid var(--line)}
 .choice[aria-pressed="true"]::after{content:"✓";border-color:var(--c);background:var(--c);color:#fff;font-size:14px;font-weight:900;display:grid;place-items:center}
-.rep .chipbtn{min-height:44px;padding:0 16px;font-size:14px}
 .submit:not(:disabled):hover{filter:brightness(.92);transform:translateY(-1px)}
 .submit:not(:disabled):active{transform:translateY(0) scale(.99)}
 .thanks .again{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:16px;border-radius:12px;border:1.5px solid var(--accent);color:var(--accent);font-weight:700;text-decoration:none}
