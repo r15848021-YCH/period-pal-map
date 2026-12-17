@@ -3,7 +3,7 @@
 // - /api/reports      GET 最近 7 天回報；POST 新增一筆回報
 // - /api/staff        檢查工作人員密碼（?key=STAFF_KEY 或 ADMIN_KEY）
 // - /api/export.csv   下載全部回報（需 ?key=ADMIN_KEY），給系辦與評鑑用
-// - /api/line         LINE Bot webhook：查詢各樓層狀態、今日一題（回報只能掃現場 QR 碼）
+// - /api/line         LINE Bot webhook：查詢各樓層狀態、問 AI、每日紀錄按鈕（回報只能掃現場 QR 碼）
 // - /api/config       給 LINE 內網頁（pal.html）的 LIFF ID
 // - /api/progress     科普遊戲進度：GET 讀取、PUT 合併寫入（需 LINE 登入的 ID token）
 // - /api/game-stats   遊戲統計（需 ?key=ADMIN_KEY）：玩家數與各徽章人數，給成效指標用
@@ -205,7 +205,8 @@ async function handleEvent(ev,env,ctx,origin){
     const t=ev.message.text.trim();
     if(t==="群組ID")return[text(ev.source.groupId||ev.source.roomId||"這裡不是群組，請在補貨群組裡傳。")];
     if(t.includes("回報"))return[scanQR()];
-    if(/今日一題|題目|問答/.test(t))return[quizMessage(dailyQuestion(GAME))];
+    // 2026-12 小橘決定 LINE 不再出「今日一題」（網頁遊戲頁仍有）；改成「每日紀錄」按鈕
+    if(/今日一題|每日一題|每日紀錄|今天紀錄/.test(t)&&!inGroup)return[recordPrompt(env,origin)];
     if(/遊戲|闖關|迷思|模擬|徽章|紀錄|經期|心情|選單/.test(t)&&!inGroup)return[text("點下面的按鈕，在 LINE 裡直接打開 👇",menuQuick(env,origin))];
     if(inGroup&&!t.includes("查詢"))return null; // 群組裡只回應指令，避免洗版
     // 一對一聊天打的其他句子（例如「現在哪裡有 23cm 的？」）交給 Claude 回答；失敗或沒設金鑰就回總覽
@@ -237,7 +238,12 @@ async function summary(env,origin){
 const text=(t,quickReply)=>quickReply?{type:"text",text:t,quickReply}:{type:"text",text:t};
 const quick=()=>({items:[
   {type:"action",action:{type:"message",label:"查詢現況",text:"查詢"}},
-  {type:"action",action:{type:"message",label:"現在哪裡有衛生棉",text:"現在哪裡有衛生棉？"}}]}); // 2026-12 小橘把「今日一題」按鈕換成問 AI；傳「今日一題」仍可作答
+  {type:"action",action:{type:"message",label:"現在哪裡有衛生棉",text:"現在哪裡有衛生棉？"}},
+  {type:"action",action:{type:"message",label:"每日紀錄",text:"每日紀錄"}}]});
+// 每日紀錄：經期與心情只存在使用者手機，所以按鈕直接打開「今天」紀錄頁，在那裡點選，不經過伺服器
+const recordPrompt=(env,origin)=>({type:"template",altText:"每日紀錄",template:{type:"buttons",
+  text:"記錄今天的經期與心情 📝\n資料只存在你的手機，好朋友 Pal 讀不到。",
+  actions:[{type:"uri",label:"開始記錄",uri:palUrl(env,origin,"today")}]}});
 // 回報只能掃補給點旁邊的 QR 碼，確定回報的人在現場；LINE 只負責查詢
 const scanQR=()=>text("要回報，請直接掃補給點旁邊的 QR 碼，打開後按一下就能送出 🙏\n這樣能確定回報的人真的在現場，地圖會更準。",quick());
 
@@ -256,15 +262,15 @@ async function answerQuiz(env,ev,id,a,origin){
     await saveProgress(env,user,p);
     streak="\n\n你已經回答 "+p.days.length+" 天的今日一題"+(p.days.length>=7?"，拿到「每日一題 7 天」徽章！":"，累積 7 天可以拿徽章。");
   }
-  return text((a===q.a?"⭕ 答對了！":"❌ 差一點，答案是 "+ABCD[q.a]+". "+q.opts[q.a])+"\n\n"+q.why+streak+"\n\n想學更多？到「科普遊戲」闖關。",menuQuick(env,origin));
+  return text((a===q.a?"⭕ 答對了！":"❌ 差一點，答案是 "+ABCD[q.a]+". "+q.opts[q.a])+"\n\n"+q.why+streak+"\n\n想學更多？到「科普遊戲」闖關。",menuQuick(env,origin)); // 舊訊息上的作答按鈕仍可用
 }
 // 打開 LINE 內網頁的快速按鈕；還沒設定 LIFF_ID 時改開一般網頁
 function palUrl(env,origin,tab){return env.LIFF_ID?"https://liff.line.me/"+env.LIFF_ID+"?tab="+tab:origin+"/pal.html#"+tab}
 const menuQuick=(env,origin)=>({items:[
   {type:"action",action:{type:"uri",label:"找補給",uri:palUrl(env,origin,"map")}},
-  {type:"action",action:{type:"uri",label:"我的紀錄",uri:palUrl(env,origin,"today")}},
+  {type:"action",action:{type:"uri",label:"每日紀錄",uri:palUrl(env,origin,"today")}},
   {type:"action",action:{type:"uri",label:"科普遊戲",uri:palUrl(env,origin,"game")}},
-  {type:"action",action:{type:"message",label:"現在哪裡有衛生棉",text:"現在哪裡有衛生棉？"}}]}); // 2026-12 小橘把「今日一題」按鈕換成問 AI；傳「今日一題」仍可作答
+  {type:"action",action:{type:"message",label:"現在哪裡有衛生棉",text:"現在哪裡有衛生棉？"}}]});
 
 // 顯示「輸入中」動畫，讓同學知道 Bot 在想（只有一對一聊天有效）
 function loading(env,chatId){
