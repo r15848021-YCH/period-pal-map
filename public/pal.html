@@ -328,6 +328,21 @@ function episodes(){
   eps.forEach(e=>e.len=diff(e.start,e.end)+1);
   return eps;
 }
+// 紀錄徽章：只看這支手機裡的紀錄，不上傳、不和 LINE 同步；示範資料不算
+function bestStreak(){
+  const ks=Object.keys(HD.days).sort();let best=0,run=0,prev=null;
+  for(const k of ks){const d=parse(k);run=prev&&diff(prev,d)===1?run+1:1;best=Math.max(best,run);prev=d}
+  return best;
+}
+const REC_BADGES=[
+  {id:"r-first",icon:"🌱",name:"開始記錄",desc:"記下第一天的紀錄",test:()=>Object.keys(HD.days).length>=1},
+  {id:"r-streak7",icon:"🔥",name:"連續記錄 7 天",desc:"連續 7 天都有紀錄",test:()=>bestStreak()>=7},
+  {id:"r-mood10",icon:"💭",name:"心情觀察家",desc:"記錄 10 天的心情",test:()=>Object.values(HD.days).filter(d=>d.mood).length>=10},
+  {id:"r-cycle",icon:"🌙",name:"走完一個週期",desc:"記到兩次經期開始，算出第一個週期",test:()=>episodes().length>=2},
+];
+const recEarned=()=>HD.demo?[]:REC_BADGES.filter(b=>b.test());
+const allBadges=()=>BADGES.length+REC_BADGES.length, allEarned=()=>earned(GP).length+recEarned().length;
+
 // 預測：最近 6 個週期的平均（排除 15 天以下或 60 天以上的極端值）；資料不足時用 28 天、5 天
 function cycleInfo(){
   const eps=episodes(),T=today0();
@@ -694,7 +709,7 @@ function gcard(href,icon,title,sub,tag,locked){
 function viewGame(){
   const lv=GAME.levels, passed=lv.filter(l=>GP.done[l.id]).length;
   show(
-    h("div",{class:"prog"},h("span",{},"闖關進度 "+passed+" / "+lv.length),h("a",{class:"link",href:"#badges"},"徽章 "+earned(GP).length+" / "+BADGES.length)),
+    h("div",{class:"prog"},h("span",{},"闖關進度 "+passed+" / "+lv.length),h("a",{class:"link",href:"#badges"},"徽章 "+allEarned()+" / "+allBadges())),
     h("div",{class:"pbar"},h("i",{style:"width:"+passed/lv.length*100+"%"})),
     h("h2",{class:"sec"},"好朋友闖關"),
     h("div",{class:"lvlist"},...lv.map((l,i)=>{const locked=i>0&&!GP.done[lv[i-1].id]&&!GP.done[l.id];
@@ -873,12 +888,17 @@ function viewSim(){
   step();
 }
 function viewBadges(){
-  const got=earned(GP);
+  const bdg=(b,on)=>h("div",{class:"bdg"+(on?"":" off"),"aria-label":b.name+(on?"，已獲得":"，尚未獲得")},h("div",{class:"bi","aria-hidden":"true"},b.icon),h("b",{},b.name),h("small",{},b.desc));
+  const rec=recEarned();
   show(
-    h("div",{class:"redeem"},h("div",{},"我已經收集"),h("b",{},got.length+" / "+BADGES.length),h("div",{class:"note",style:"margin:4px 0 0"},"收集徽章可以兌換小禮物，兌換方式會在試點期間公告")),
-    h("div",{class:"badges"},...BADGES.map(b=>{const on=b.test(GP);return h("div",{class:"bdg"+(on?"":" off"),"aria-label":b.name+(on?"，已獲得":"，尚未獲得")},h("div",{class:"bi","aria-hidden":"true"},b.icon),h("b",{},b.name),h("small",{},b.desc))})),
-    h("p",{class:"note",style:"margin-top:16px"},(syncNote||(liff?.isLoggedIn?.()?"":"從 LINE 打開時，徽章會和你的 LINE 帳號同步。"))+"遊戲進度不含任何經期或心情資料。"),
-    h("p",{style:"margin-top:16px"},h("a",{class:"link",href:"#game"},"去玩遊戲拿徽章 →")));
+    h("div",{class:"redeem"},h("div",{},"我已經收集"),h("b",{},allEarned()+" / "+allBadges()),h("div",{class:"note",style:"margin:4px 0 0"},"收集徽章可以兌換小禮物，兌換方式會在試點期間公告")),
+    h("h2",{class:"sec"},"遊戲徽章"),
+    h("div",{class:"badges"},...BADGES.map(b=>bdg(b,b.test(GP)))),
+    h("p",{class:"note",style:"margin-top:12px"},(syncNote||(liff?.isLoggedIn?.()?"":"從 LINE 打開時，遊戲徽章會和你的 LINE 帳號同步。"))+"遊戲進度不含任何經期或心情資料。"),
+    h("h2",{class:"sec"},"紀錄徽章"),
+    h("div",{class:"badges"},...REC_BADGES.map(b=>bdg(b,rec.includes(b)))),
+    h("p",{class:"note",style:"margin-top:12px"},HD.demo?"現在是示範資料，開始記錄你自己的之後才會算紀錄徽章。":"紀錄徽章只看這支手機裡的紀錄，不會上傳，換手機要重新累積。"),
+    h("p",{style:"margin-top:16px"},h("a",{class:"link",href:"#game"},"去玩遊戲拿徽章 →")," ",h("a",{class:"link",href:"#today",style:"margin-left:12px"},"去記錄今天 →")));
 }
 
 // ===== 路由 =====
