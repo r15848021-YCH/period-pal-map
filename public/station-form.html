@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>好朋友 Pal・回報校內生理用品站點</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+html{-webkit-text-size-adjust:100%}body{margin:0}[hidden]{display:none!important}
+:root{--bg:#fff6f8;--surface:#fff;--fg:#2b1d23;--muted:#6e5a62;--line:#f3dde4;--accent:#c2386f;--accent-ink:#fff;--accent-soft:#fde4ec;--out:#b3261e;--ok:#1f7a4d;--ok-soft:#e1f2e8;
+  --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.6}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 64px}
+h1{font-size:22px;font-weight:900;margin:8px 0 4px;text-wrap:balance}
+.lead{color:var(--muted);margin:0 0 16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+.card h2{font-size:16px;font-weight:900;margin:0 0 10px}
+.have{font-size:13px;color:var(--muted)}
+.have ul{margin:6px 0 0;padding-left:1.2em}
+.field{margin-top:14px}
+.field:first-of-type{margin-top:0}
+.field>label,.field>.lbl{display:block;font-weight:700;margin-bottom:6px}
+.field .hint{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.req{color:var(--accent);margin-left:2px}
+input[type=text],input[type=number],textarea,select{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg)}
+textarea{min-height:72px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font-size:14px;background:var(--surface);user-select:none}
+.chips input{accent-color:var(--accent);margin:0}
+.chips label:has(input:checked){background:var(--accent-soft);border-color:var(--accent)}
+.pin{height:260px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--line);position:relative}
+.pin-msg{font-size:12px;color:var(--muted);margin-top:6px}
+.photo-prev{max-width:100%;max-height:220px;border-radius:12px;margin-top:8px;display:block}
+.btn{font:inherit;font-weight:700;padding:12px 18px;border-radius:14px;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer;width:100%;font-size:16px;margin-top:18px}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.btn:disabled{opacity:.6}
+.err{color:var(--out);font-weight:700;margin-top:10px}
+.done{text-align:center}
+.done b{font-size:20px;display:block;margin-bottom:6px}
+.hp{position:absolute;left:-9999px}
+.small{font-size:12px;color:var(--muted)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+<link rel="stylesheet" href="/watercolor.css">
+</head>
+<body>
+<div class="wrap">
+  <h1>回報校內現有的生理用品站點</h1>
+  <p class="lead">一個站點填一次（同一棟不同樓層可以寫在一起，例如「1～4 樓」）。好朋友 Pal 工作人員確認後，站點就會出現在地圖上，並標示是誰提供的。</p>
+
+  <div class="card have" id="have" hidden><b>地圖上已經有這些站點，不用再填：</b><ul id="have-list"></ul></div>
+
+  <form id="f" novalidate>
+    <div class="card">
+      <h2>在哪裡</h2>
+      <div class="field"><span class="lbl">校區<span class="req">*</span></span>
+        <div class="chips" id="campus"></div></div>
+      <div class="field"><label for="building">大樓<span class="req">*</span></label>
+        <input type="text" id="building" maxlength="60" placeholder="例如：新生教學館" autocomplete="off"></div>
+      <div class="field"><label for="floors">樓層<span class="req">*</span><span class="hint">例如「2 樓」或「1～4 樓」</span></label>
+        <input type="text" id="floors" maxlength="60"></div>
+      <div class="field"><span class="lbl">在哪間廁所<span class="req">*</span><span class="hint">可以複選</span></span>
+        <div class="chips" id="rooms"></div>
+        <input type="text" id="roomNote" maxlength="120" placeholder="補充，例如「靠電梯那間」或其他位置" style="margin-top:8px"></div>
+      <div class="field"><span class="lbl">在地圖上點出大樓位置<span class="hint">選填，點不到也沒關係，我們會幫你標</span></span>
+        <div class="pin" id="pin"></div><div class="pin-msg" id="pin-msg">地圖載入中…</div></div>
+    </div>
+
+    <div class="card">
+      <h2>有什麼</h2>
+      <div class="field"><span class="lbl">站點形式</span><div class="chips" id="form-kind"></div></div>
+      <div class="field"><span class="lbl">提供哪些用品<span class="req">*</span><span class="hint">可以複選</span></span>
+        <div class="chips" id="products"></div>
+        <input type="text" id="productNote" maxlength="120" placeholder="其他用品或補充" style="margin-top:8px"></div>
+      <div class="field"><label for="hours">開放時間<span class="hint">選填，例如「隨大樓開放時間」</span></label>
+        <input type="text" id="hours" maxlength="80"></div>
+    </div>
+
+    <div class="card">
+      <h2>誰在維護</h2>
+      <div class="field"><label for="provider">誰提供或補貨<span class="req">*</span><span class="hint">會顯示在地圖上，例如「性工坊」「總務處與性工坊」「系學會」</span></label>
+        <input type="text" id="provider" maxlength="80"></div>
+      <div class="field"><label for="restock">多久補一次<span class="hint">選填，例如「每週一次，2 樓由校方每日補充」</span></label>
+        <input type="text" id="restock" maxlength="120"></div>
+      <div class="field"><label for="contact">聯絡方式<span class="req">*</span><span class="hint">IG、email 或 LINE 都可以，只有工作人員看得到，不會公開</span></label>
+        <input type="text" id="contact" maxlength="120" autocomplete="off"></div>
+      <div class="field"><label for="submitter">填表人<span class="hint">選填，暱稱或單位就好</span></label>
+        <input type="text" id="submitter" maxlength="60"></div>
+    </div>
+
+    <div class="card">
+      <h2>照片與備註</h2>
+      <div class="field"><label for="photo">站點照片<span class="hint">選填，拍盒子或貼紙就好，請避開人。只有工作人員看得到</span></label>
+        <input type="file" id="photo" accept="image/*"><img id="photo-prev" class="photo-prev" alt="照片預覽" hidden></div>
+      <div class="field"><label for="note">其他想告訴我們的</label>
+        <textarea id="note" maxlength="400"></textarea></div>
+      <input class="hp" type="text" id="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    </div>
+
+    <p class="err" id="err" role="alert" hidden></p>
+    <button class="btn" type="submit" id="send">送出</button>
+    <p class="small">送出的內容只用在好朋友 Pal 的站點地圖。聯絡方式與照片只給工作人員確認站點用。</p>
+  </form>
+
+  <div class="card done" id="done" hidden>
+    <b>收到了，謝謝！</b>
+    <p>工作人員確認後，這個站點就會出現在地圖上。</p>
+    <button class="btn" type="button" id="again">再填一個站點</button>
+    <p class="small">下一筆會保留校區、提供者與聯絡方式，只要改大樓和樓層。</p>
+  </div>
+</div>
+<script type="module">
+const $=id=>document.getElementById(id);
+const CAMPUS={main:"校總區",med:"醫學院區",other:"其他校區"};
+const ROOMS=["女廁","男廁","性別友善廁所","哺集乳室","其他"];
+const PRODUCTS=["日用衛生棉","夜用衛生棉","護墊","棉條","月亮杯","布衛生棉","其他"];
+const FORMS=["交換站（可拿可放）","免費索取","販賣機","其他"];
+const CENTER={main:[121.5397,25.0174],med:[121.5196,25.0405],other:[121.53,25.03]};
+
+function chips(el,name,opts,type){el.innerHTML="";for(const[v,t]of opts){const l=document.createElement("label");const i=document.createElement("input");i.type=type;i.name=name;i.value=v;l.append(i,t);el.append(l)}}
+chips($("campus"),"campus",Object.entries(CAMPUS),"radio");
+chips($("rooms"),"rooms",ROOMS.map(x=>[x,x]),"checkbox");
+chips($("products"),"products",PRODUCTS.map(x=>[x,x]),"checkbox");
+chips($("form-kind"),"form",FORMS.map(x=>[x,x]),"radio");
+const vals=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(i=>i.value);
+
+// 已經在地圖上的站點
+fetch("/sites.json").then(r=>r.json()).then(sites=>{
+  $("have-list").replaceChildren(...sites.map(s=>{const li=document.createElement("li");li.textContent=s.name+"・"+s.where;return li}));
+  $("have").hidden=!sites.length;
+}).catch(()=>{});
+
+// 記住上一筆的聯絡方式，連續填多個站點比較快
+const KEEP=["provider","restock","contact","submitter","hours"], LS="pal-station-form";
+try{const m=JSON.parse(localStorage.getItem(LS)||"{}");for(const k of KEEP)if(m[k])$(k).value=m[k];
+  if(m.campus)document.querySelector(`input[name=campus][value=${m.campus}]`)?.click()}catch(e){}
+
+// 地圖點位置（MapLibre + OpenFreeMap，和站點地圖同一套）
+let map=null,marker=null,pos=null;
+const ML="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl";
+function setPos(ll){pos=ll;if(!marker)marker=new maplibregl.Marker({color:"#c2386f"}).setLngLat(ll).addTo(map);else marker.setLngLat(ll);
+  $("pin-msg").textContent="已標記位置，點別的地方可以移動。"}
+(async()=>{
+  try{
+    const l=document.createElement("link");l.rel="stylesheet";l.href=ML+".css";document.head.append(l);
+    await new Promise((ok,no)=>{const s=document.createElement("script");s.src=ML+".js";s.onload=ok;s.onerror=no;document.head.append(s);setTimeout(no,15e3)});
+    map=new maplibregl.Map({container:"pin",style:"https://tiles.openfreemap.org/styles/positron",center:CENTER.main,zoom:15,attributionControl:{compact:true}});
+    map.on("click",e=>setPos([e.lngLat.lng,e.lngLat.lat]));
+    map.on("load",()=>{$("pin-msg").textContent="點一下大樓的位置。"});
+  }catch(e){$("pin-msg").textContent="地圖載不出來，直接送出也可以，我們會幫你標位置。";$("pin").hidden=true}
+})();
+document.querySelectorAll("input[name=campus]").forEach(i=>i.addEventListener("change",()=>{if(map&&!pos)map.jumpTo({center:CENTER[i.value],zoom:15})}));
+
+// 照片：在手機上先縮小成最長邊 1000px 的 JPEG，再送出
+let photo="";
+$("photo").addEventListener("change",async e=>{
+  const f=e.target.files[0];photo="";$("photo-prev").hidden=true;if(!f)return;
+  try{
+    const img=await createImageBitmap(f,{imageOrientation:"from-image"});
+    let w=img.width,h=img.height;const k=Math.min(1,1000/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
+    const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);
+    for(const q of[.75,.6,.45]){photo=c.toDataURL("image/jpeg",q);if(photo.length<380000)break}
+    $("photo-prev").src=photo;$("photo-prev").hidden=false;
+  }catch(err){$("err").textContent="這張照片讀不出來，可以換一張或不附照片。";$("err").hidden=false}
+});
+
+$("f").addEventListener("submit",async e=>{
+  e.preventDefault();$("err").hidden=true;
+  const v=id=>$(id).value.trim();
+  const body={campus:vals("campus")[0]||"",building:v("building"),floors:v("floors"),rooms:vals("rooms"),roomNote:v("roomNote"),
+    products:vals("products"),productNote:v("productNote"),form:vals("form")[0]||"",hours:v("hours"),
+    provider:v("provider"),restock:v("restock"),contact:v("contact"),submitter:v("submitter"),note:v("note"),
+    lat:pos?pos[1]:null,lng:pos?pos[0]:null,photo,website:$("website").value};
+  const miss=[!body.campus&&"校區",!body.building&&"大樓",!body.floors&&"樓層",!body.rooms.length&&"廁所",!body.products.length&&"用品",!body.provider&&"誰提供或補貨",!body.contact&&"聯絡方式"].filter(Boolean);
+  if(miss.length){$("err").textContent="還沒填：" + miss.join("、");$("err").hidden=false;return}
+  $("send").disabled=true;$("send").textContent="送出中…";
+  try{
+    const r=await fetch("/api/stations",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||"送出失敗，請再試一次");
+    try{localStorage.setItem(LS,JSON.stringify({...Object.fromEntries(KEEP.map(k=>[k,body[k]])),campus:body.campus}))}catch(e){}
+    $("f").hidden=true;$("done").hidden=false;scrollTo(0,0);
+  }catch(err){$("err").textContent=err.message;$("err").hidden=false}
+  finally{$("send").disabled=false;$("send").textContent="送出"}
+});
+$("again").addEventListener("click",()=>{
+  for(const id of["building","floors","roomNote","productNote","note"])$(id).value="";
+  document.querySelectorAll("input[name=rooms],input[name=products]").forEach(i=>i.checked=false);
+  $("photo").value="";photo="";$("photo-prev").hidden=true;pos=null;marker?.remove();marker=null;
+  $("pin-msg").textContent="點一下大樓的位置。";$("done").hidden=true;$("f").hidden=false;scrollTo(0,0);
+});
+</script>
+</body>
+</html>

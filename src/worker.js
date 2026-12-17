@@ -11,6 +11,8 @@
 // - /api/agent/stats  只看 Agent 會讀到的統計，不呼叫 AI（需 ?key=ADMIN_KEY）
 // - /api/agent/ask    測試 LINE 自然語言查詢（需 ?key=ADMIN_KEY&q=問題）
 // - /api/agent/arbitrate 手動對一個地點跑矛盾裁決（需 ?key=ADMIN_KEY&loc=地點代號；加 &push=0 不通知）
+// - /api/stations    站點募集表單（/station-form）與審核（/station-review），見 src/stations.js
+// - /sites.json       地圖站點：public/sites.json 加上審核通過的投稿
 // - /game            科普遊戲獨立網址：用 pal.html，只顯示遊戲與徽章，並換上分享預覽用的標題與說明
 // - scheduled         每週一 09:00（台北）自動跑每週摘要 Agent；每小時補發教學館缺貨的保底通知。見 wrangler.toml 的 [triggers]
 import LOCS from "../public/locs.json";
@@ -18,6 +20,7 @@ import SITES from "../public/sites.json";
 import GAME from "../public/game.json";
 import {LEVEL,KINDS,COOLDOWN_MIN,MIN,H,status,ago,workMs,restockNotice,noticeNeed,NOTICE_FALLBACK_H} from "../public/rules.js";
 import {BADGES,merge,taipeiDay,dailyQuestion,dailyPool} from "../public/game-rules.js";
+import {postStation,listStations,reviewStation,sitesJson} from "./stations.js";
 import {weeklySummary,supplyStats,gameStats as agentGameStats,askPal,arbitrate,loadRulings,campusOf,CAMPUS} from "./agent.js";
 
 const WINDOW_D=7;
@@ -41,6 +44,10 @@ export default {
     if(p==="/api/agent/stats"&&req.method==="GET")return adminOnly(url,env,async()=>json({supply:await supplyStats(env),game:await agentGameStats(env)}));
     if(p==="/api/agent/ask"&&req.method==="GET")return adminOnly(url,env,async()=>json(await askPal(env,url.searchParams.get("q"))));
     if(p==="/api/agent/arbitrate"&&req.method==="GET")return adminOnly(url,env,async()=>json(await arbitrate(env,url.searchParams.get("loc"),{push:url.searchParams.get("push")!=="0"})));
+    if(p==="/api/stations"&&req.method==="POST")return postStation(req,env,ctx,t=>env.LINE_OWNER_TO?lineApi(env,"push",{to:env.LINE_OWNER_TO,messages:[text(t)]}):Promise.resolve());
+    if(p==="/api/stations"&&req.method==="GET")return listStations(url,env);
+    if(p==="/api/stations/review"&&req.method==="POST")return reviewStation(req,url,env);
+    if(p==="/sites.json"&&req.method==="GET")return sitesJson(env);
     if(p.startsWith("/api/"))return json({error:"not found"},404);
     if(p==="/game"||p==="/game/")return gamePage(req,env);
     return env.ASSETS.fetch(req);
