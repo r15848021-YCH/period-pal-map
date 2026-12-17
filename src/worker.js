@@ -14,10 +14,11 @@
 // - /game            科普遊戲獨立網址：用 pal.html，只顯示遊戲與徽章，並換上分享預覽用的標題與說明
 // - scheduled         每週一 09:00（台北）自動跑每週摘要 Agent；每小時補發教學館缺貨的保底通知。見 wrangler.toml 的 [triggers]
 import LOCS from "../public/locs.json";
+import SITES from "../public/sites.json";
 import GAME from "../public/game.json";
 import {LEVEL,KINDS,COOLDOWN_MIN,MIN,H,status,ago,workMs,restockNotice,noticeNeed,NOTICE_FALLBACK_H} from "../public/rules.js";
 import {BADGES,merge,taipeiDay,dailyQuestion,dailyPool} from "../public/game-rules.js";
-import {weeklySummary,supplyStats,gameStats as agentGameStats,askPal,arbitrate,loadRulings} from "./agent.js";
+import {weeklySummary,supplyStats,gameStats as agentGameStats,askPal,arbitrate,loadRulings,campusOf,CAMPUS} from "./agent.js";
 
 const WINDOW_D=7;
 const DOT={full:"🟢",low:"🟢",empty:"🔴"};
@@ -209,16 +210,20 @@ async function handleEvent(ev,env,ctx,origin){
     if(/今日一題|每日一題|每日紀錄|今天紀錄/.test(t)&&!inGroup)return[recordPrompt(env,origin)];
     if(/遊戲|闖關|迷思|模擬|徽章|紀錄|經期|心情|選單/.test(t)&&!inGroup)return[text("點下面的按鈕，在 LINE 裡直接打開 👇",menuQuick(env,origin))];
     if(inGroup&&!t.includes("查詢"))return null; // 群組裡只回應指令，避免洗版
-    // 一對一聊天打的其他句子（例如「現在哪裡有 23cm 的？」）交給 Claude 回答；失敗或沒設金鑰就回總覽
-    if(!inGroup&&t!=="查詢"&&env.ANTHROPIC_API_KEY){
-      loading(env,ev.source.userId);
-      try{
-        // 最多等 25 秒（背景工作上限 30 秒），超過就回總覽
-        const r=await Promise.race([askPal(env,t),new Promise(ok=>setTimeout(()=>ok({error:"逾時"}),25e3))]);
-        if(r.text)return[text(r.text,quick())];console.error("askPal:",r.error)}
-      catch(e){console.error("askPal failed",e)}
-    }
-    return[await summary(env,origin)];
+    if(inGroup)return[await summary(env,origin)]; // 群組是補貨窗口，給全部總覽
+    // 同學查詢先問「在哪區」，只回答那一區（2026-12 小橘：總覽比較像管理者看的）
+    const campus=campusOf(t), onlyArea=/^(校總區?|總區|醫學院區?)$/.test(t);
+    const isList=t.startsWith("查詢"), isFind=/衛生棉|生理用品|棉條|護墊|補給|哪裡有|哪有/.test(t);
+    if(!campus&&(isList||isFind))return[askArea(isList)];
+    if(isList||!env.ANTHROPIC_API_KEY)return[await summary(env,origin,campus)];
+    // 其他句子（例如「醫圖現在有嗎？」）交給 Claude 回答；失敗就回那一區的清單
+    loading(env,ev.source.userId);
+    try{
+      // 最多等 25 秒（背景工作上限 30 秒），超過就回清單
+      const r=await Promise.race([askPal(env,onlyArea?CAMPUS[campus]+"哪裡有衛生棉？":t,campus),new Promise(ok=>setTimeout(()=>ok({error:"逾時"}),25e3))]);
+      if(r.text)return[text(r.text,quick())];console.error("askPal:",r.error)}
+    catch(e){console.error("askPal failed",e)}
+    return[await summary(env,origin,campus)];
   }
   if(ev.type==="postback"){
     const d=new URLSearchParams(ev.postback.data), loc=d.get("loc"), lv=d.get("lv");
@@ -229,11 +234,15 @@ async function handleEvent(ev,env,ctx,origin){
   return null;
 }
 
-async function summary(env,origin){
+async function summary(env,origin,campus){
   const rs=await recent(env), now=Date.now();
-  const lines=LOCS.map(l=>{const s=status(rs,l.id,now);return(DOT[s.key]||"⚪")+" "+l.bldg+" "+l.spot+"："+s.label+(s.rs.length?"（"+ago(s.rs[0].at,now)+"）":"")});
-  return text("好朋友 Pal 生理用品現況\n\n"+lines.join("\n")+"\n\n⚪ 代表待確認或還沒人回報\n網頁版："+origin+"/",quick());
+  const ids=campus?new Set(SITES.filter(s=>s.campus===campus).flatMap(s=>s.locs||[])):null;
+  const lines=LOCS.filter(l=>!ids||ids.has(l.id)).map(l=>{const s=status(rs,l.id,now);return(DOT[s.key]||"⚪")+" "+l.bldg+" "+l.spot+"："+s.label+(s.rs.length?"（"+ago(s.rs[0].at,now)+"）":"")});
+  return text("好朋友 Pal "+(CAMPUS[campus]||"")+"生理用品現況\n\n"+lines.join("\n")+"\n\n⚪ 代表待確認或還沒人回報\n到現場可以掃補給點旁的 QR 碼回報\n網頁版："+origin+"/",quick());
 }
+// 先問在哪一區；list＝true 是「查詢現況」（清單），否則交給 AI 推薦
+const askArea=list=>text("你在哪一區呢？",{items:Object.values(CAMPUS).map(n=>
+  ({type:"action",action:{type:"message",label:n,text:list?"查詢 "+n:n+"哪裡有衛生棉？"}}))});
 
 const text=(t,quickReply)=>quickReply?{type:"text",text:t,quickReply}:{type:"text",text:t};
 const quick=()=>({items:[

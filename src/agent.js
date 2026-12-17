@@ -172,11 +172,22 @@ export async function loadRulings(env,since=Date.now()-WEEK){
   try{const {results}=await env.DB.prepare("SELECT loc,at,verdict,notify,reason FROM rulings WHERE at>? ORDER BY at").bind(since).all();return results}
   catch(e){return[]} // 還沒有 rulings 表（第一次裁決時才會建立）
 }
-async function liveStatus(env,now=Date.now()){
+// 校區：main＝校總區、med＝醫學院區（看 sites.json 的 campus）
+export const CAMPUS={main:"校總區",med:"醫學院區"};
+const LOC_CAMPUS=Object.fromEntries(SITES.flatMap(s=>(s.locs||[]).map(id=>[id,s.campus])));
+// 從一句話判斷在問哪一區；看不出來就回 null（LINE 會先問「在哪區」）
+export function campusOf(q){
+  const t=String(q||"");
+  if(/醫學院|公衛|醫圖|醫學圖書館|基醫|基礎醫學|仁愛|台大醫院|臺大醫院/.test(t))return"med";
+  if(/校總|總區|公館|博雅|普通|綜合|新生|共同|教學館/.test(t))return"main";
+  return null;
+}
+async function liveStatus(env,campus,now=Date.now()){
   const rs=await recentReports(env,now-WEEK), rulings=await loadRulings(env,now-WEEK);
-  return LOCS.map(l=>{
+  return LOCS.filter(l=>!campus||LOC_CAMPUS[l.id]===campus).map(l=>{
     const s=status(rs,l.id,now,rulings), day=s.rs.filter(r=>r.at>now-24*H);
     return{
+      校區:CAMPUS[LOC_CAMPUS[l.id]]||null,
       地點:l.bldg+" "+l.spot+"（"+l.unit+"）",
       目前狀態:s.label,
       說明:s.why||null,
@@ -188,45 +199,48 @@ async function liveStatus(env,now=Date.now()){
 
 // ===== LINE 自然語言查詢 =====
 const ASK_TOOLS=[
-  {name:"get_live_status",description:"讀取可即時回報的補給點（公衛學院大樓 6 樓、醫學圖書館 2 樓、基礎醫學大樓 4 樓）現在的狀態、最後回報時間、最近 24 小時回報筆數。",
+  {name:"get_live_status",description:"讀取同學問的那一區所有可回報補給點（每棟每層女廁）現在的狀態（有庫存／無庫存／待確認／回報不一致／尚無回報）、最後回報時間、最近 24 小時回報筆數。",
    input_schema:{type:"object",properties:{},additionalProperties:false}},
-  {name:"get_exchange_stations",description:"讀取性工坊在校總區設的交換站（博雅、普通、綜合、新生等教學館）的位置與補充時間。交換站沒有即時回報，只能說明位置。",
+  {name:"get_sites",description:"讀取同學問的那一區各棟大樓補給點的位置說明（哪幾樓、哪間廁所）、補充時間與提供單位。",
    input_schema:{type:"object",properties:{},additionalProperties:false}},
 ];
-const ASK_SYSTEM=`你是「好朋友 Pal」LINE 官方帳號裡的小幫手，幫臺大同學找生理用品。
-回答前先用工具查資料，只能根據工具回傳的內容回答，不要猜測或補上沒有的資訊。規則：
-- 用繁體中文，口語、溫暖、簡短（150 字內），純文字，不用 Markdown（會顯示在 LINE 上）。
-- 狀態是「已用完」「待確認」「回報不一致」或很久沒人回報時，要老實說不確定，並給下一個最近的選擇。
+const ASK_SYSTEM=`你是「好朋友 Pal」LINE 官方帳號裡的小幫手，幫臺大同學找生理用品。對象是正在找衛生棉的同學，不是管理者。
+回答前先用工具查資料，只能根據工具回傳的內容回答，不要猜測或補上沒有的資訊。工具只會給同學問的那一區。規則：
+- 用繁體中文，口語、溫暖、簡短（120 字內），純文字，不用 Markdown（會顯示在 LINE 上）。
+- 直接告訴同學可以去哪裡：挑 2～3 個「有庫存」且最近有人回報的地點，寫大樓和樓層。不要逐一列出所有地點，也不要寫統計數字或總覽。
+- 狀態只用「有庫存」「無庫存」「待確認」這些說法，不要說「充足」「還有很多」。
+- 這一區都沒有「有庫存」時，老實說目前不確定，推薦最近較可能有的地點，並提醒可以到現場看看。
 - 系統只記錄「有沒有」，沒有種類或尺寸資料；被問到特定種類或尺寸時，說明只知道有沒有，種類要到現場看。
-- 醫學院區（公衛、醫圖、基醫）有即時狀態；校總區只有性工坊交換站，沒有即時狀態。
 - 問題和找生理用品無關時（例如經痛、經期健康），簡短說你只能幫忙找補給，建議打開選單裡的「科普遊戲」，身體不舒服請找校醫或醫師。
-- 結尾可以提醒：找到後幫忙在 LINE 傳「回報」，下一位同學就查得到。`;
+- 結尾提醒一句：到了現場可以掃補給點旁的 QR 碼回報，下一位同學就查得到。`;
 
-export async function askPal(env,question){
+export async function askPal(env,question,campus){
   if(!env.ANTHROPIC_API_KEY)return{error:"沒有設定 ANTHROPIC_API_KEY"};
   const q=String(question||"").trim().slice(0,200);
   if(!q)return{error:"沒有問題"};
+  campus=CAMPUS[campus]?campus:campusOf(q);
   const run={
-    get_live_status:()=>liveStatus(env),
-    get_exchange_stations:()=>SITES.filter(s=>s.form==="交換站").map(s=>({名稱:s.name,位置:s.where,補充:s.hours||null,提供:s.src})),
+    get_live_status:()=>liveStatus(env,campus),
+    get_sites:()=>SITES.filter(s=>!campus||s.campus===campus).map(s=>({名稱:s.name,校區:CAMPUS[s.campus]||null,位置:s.where,補充:s.hours||null,提供:s.src})),
   };
-  const {res,trace,text}=await agentLoop(env,{system:ASK_SYSTEM,tools:ASK_TOOLS,run,max_tokens:4000,messages:[{role:"user",content:q}]});
+  const area=campus?"（同學問的是"+CAMPUS[campus]+"）\n":"";
+  const {res,trace,text}=await agentLoop(env,{system:ASK_SYSTEM,tools:ASK_TOOLS,run,max_tokens:4000,messages:[{role:"user",content:area+q}]});
   if(res.stop_reason==="refusal"||!text)return{error:"沒有產生回答（"+res.stop_reason+"）",trace};
-  return{text,tools:trace,model:res.model};
+  return{text,campus,tools:trace,model:res.model};
 }
 
 // ===== 矛盾回報裁決 =====
-const ARB_SYSTEM=`你是「好朋友 Pal」補給地圖的回報裁決員。同一個廁所的生理用品盒，一小時內有人回報「還有」、有人回報「已用完」，
+const ARB_SYSTEM=`你是「好朋友 Pal」補給地圖的回報裁決員。同一個廁所的生理用品盒，一小時內有人回報「有庫存」、有人回報「無庫存」，
 請讀這個地點近 48 小時的回報，判斷現在較可能的狀態，以及要不要請補貨窗口去現場確認或補貨。
 
 判斷時考慮：
-- 時間新鮮度：越新的回報越可能反映現況；「已用完」之後有人說「充足」，常見原因是剛補貨。
+- 時間新鮮度：越新的回報越可能反映現況；「無庫存」之後有人說「有庫存」，常見原因是剛補貨。
 - 回報者：同一個代號短時間內重複回報、或說法前後矛盾，可信度較低；不同代號的一致說法可信度較高。
 - 來源：web 是掃 QR Code 回報，line 是在 LINE 裡回報，兩者可信度相同。
 - 資料不足時就選 unknown，不要硬猜。
 
 notify 是你的建議（只記錄、給負責人參考）：較可能已用完、或無法判斷但最近有人說用完時，選 true；較可能還有時選 false。
-reason 用繁體中文一句話（40 字內），寫給同學和補貨窗口看，例如「最新兩筆來自不同人都說充足，較可能是剛補過貨」。不要提到回報者代號。`;
+reason 用繁體中文一句話（40 字內），寫給同學和補貨窗口看，例如「最新兩筆來自不同人都說有庫存，較可能是剛補過貨」。不要提到回報者代號。`;
 const ARB_FORMAT={type:"json_schema",schema:{type:"object",additionalProperties:false,required:["verdict","notify","reason"],properties:{
   verdict:{type:"string",enum:["full","empty","unknown"]},
   notify:{type:"boolean"},
