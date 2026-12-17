@@ -774,7 +774,7 @@ function viewDaily(){
   quizRun([q],{title:"今日一題・"+taipeiDay().slice(5).replace("-","/"),onEnd:score=>{
     saveG({days:[taipeiDay()]});
     const n=GP.days.length;
-    endScreen(score?"⭕":"📚",score?"答對了":"明天再挑戰","你已經回答 "+n+" 天的今日一題"+(n>=7?"，拿到「每日一題 7 天」徽章！":"，累積 7 天可以拿徽章。在 LINE 傳「今日一題」也能作答。"));
+    endScreen(score?"⭕":"📚",score?"答對了":"明天再挑戰","你已經回答 "+n+" 天的今日一題"+(n>=7?"，拿到「每日一題 7 天」徽章！":"，累積 7 天可以拿徽章。"));
   }});
 }
 function viewMyth(){
