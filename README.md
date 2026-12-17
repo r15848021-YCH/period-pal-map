@@ -41,7 +41,7 @@ LINE Bot ───────┘    （D1 資料庫）       └─ LINE 通知
 | `public/index.html` | 好朋友地圖網頁（掃 QR Code 回報、各點 QR 碼） |
 | `public/pal.html` | 好朋友 Pal：在 LINE 裡打開的整合頁（今天／心情／經期／地圖／遊戲／徽章） |
 | `public/game.json` | 科普題庫：五關問答、三種難度挑戰（男朋友／自我照顧／高中選修生物）、迷思是真是假、一個月模擬（網頁與 LINE Bot 共用） |
-| `public/game-rules.js` | 徽章條件、進度合併、今日一題（網頁與 LINE Bot 共用） |
+| `public/game-rules.js` | 徽章條件、進度合併（網頁與 LINE Bot 共用） |
 | `line/richmenu.jpg` | LINE 圖文選單圖片（2500×1686，四格，JPG 小於 1 MB 才能上傳） |
 | `public/locs.json` | 補給點清單（網頁與 LINE Bot 共用） |
 | `public/sites.json` | 地圖上的站點（一棟樓一個標記，含座標；性工坊交換站也在這裡） |
@@ -100,7 +100,7 @@ LINE Bot 能做的事：
 
 LINE Bot 新增的指令：
 
-- 傳「每日紀錄」或按快速按鈕：打開「今天」紀錄頁記錄經期與心情（資料只存在手機）。今日一題只在網頁「遊戲」頁。
+- 傳「每日紀錄」或按快速按鈕：打開「今天」紀錄頁記錄經期與心情（資料只存在手機）。今日一題已拿掉（網頁與 LINE 都沒有），對應的徽章也一起拿掉。
 - 傳「遊戲」「紀錄」「徽章」等：回覆打開好朋友 Pal 的按鈕。
 - 遊戲統計（給成效指標）：`https://<你的網址>/api/game-stats?key=<ADMIN_KEY>`，回傳玩家數與各徽章人數。
 
