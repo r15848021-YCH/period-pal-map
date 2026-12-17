@@ -384,7 +384,7 @@ function insights(ci){
 // ===== 補給地圖（與好朋友地圖網頁共用同一個 API 與規則）=====
 function seedMap(){const n=Date.now();return[
   {loc:"cph-6f",lv:"full",at:n-50*MIN},{loc:"cph-6f",lv:"full",at:n-3*H},
-  {loc:"medlib-2f",lv:"low",at:n-25*MIN},
+  {loc:"medlib-2f",lv:"full",at:n-25*MIN},
   {loc:"basicmed-4f",lv:"empty",at:n-20*MIN}
 ].map(r=>({...r,demo:true}))}
 let reports=LIVE?[]:seedMap(), loadedAt=0, loadErr=false, rulings=[];
@@ -625,12 +625,12 @@ function viewMap(){
     loadErr?h("div",{class:"demo"},"暫時連不上回報資料，畫面可能不是最新的。請稍後重新整理。"):null,
     h("div",{class:"summary"},
       h("div",{class:"stat"},h("b",{style:"color:var(--ok)"},String(n(["full","low"]))),h("small",{},"點有庫存")),
-      h("div",{class:"stat"},h("b",{style:"color:var(--out)"},String(n(["empty"]))),h("small",{},"點已用完")),
+      h("div",{class:"stat"},h("b",{style:"color:var(--out)"},String(n(["empty"]))),h("small",{},"點無庫存")),
       h("div",{class:"stat"},h("b",{style:"color:var(--unk)"},String(n(["stale","conflict","none"]))),h("small",{},"點待確認"))),
     h("h2",{class:"sec"},"站點地圖"),
     h("button",{class:"sm-skip",type:"button",onclick:()=>{listHead.scrollIntoView({behavior:"smooth"});listHead.focus({preventScroll:true})}},"不方便使用地圖？跳到文字清單 ↓"),
     picker,SM.el,
-    h("div",{class:"sm-legend","aria-label":"圖例"},...[["s-full","有庫存"],["s-low","剩少量"],["s-empty","已用完"],["s-unk","待確認"]].concat(partners.length?[["s-partner","合作站點（"+partners.length+" 處）"]]:[]).map(([c,t])=>h("span",{class:c},t))),
+    h("div",{class:"sm-legend","aria-label":"圖例"},...[["s-full","有庫存"],["s-empty","無庫存"],["s-unk","待確認"]].concat(partners.length?[["s-partner","合作站點（"+partners.length+" 處）"]]:[]).map(([c,t])=>h("span",{class:c},t))),
     pickBox,
     listHead,
     h("div",{class:"filters",style:"margin-top:0"},...[["all","全部站點"],["avail","只看有庫存"]].map(([k,t])=>h("button",{class:"chipbtn","aria-pressed":String(filter===k),onclick:()=>{filter=k;viewMap()}},t))),

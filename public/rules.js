@@ -1,5 +1,8 @@
 // 判斷規則：網頁與 Worker（LINE Bot）共用這一份，改這裡兩邊一起生效
-export const LEVEL={full:{t:"充足",d:"盒內還有很多",cls:"s-full"},low:{t:"剩少量",d:"只剩幾片",cls:"s-low"},empty:{t:"已用完",d:"盒子是空的",cls:"s-empty"}};
+// 學生會建議只分兩種：有庫存／無庫存。舊資料裡的 low（剩少量）一律當成有庫存；
+// low 設成不可列舉，所以回報選項、統計只會出現兩種，但 LEVEL.low 查得到、舊資料不會壞
+export const LEVEL={full:{t:"有庫存",d:"盒內還有",cls:"s-full"},empty:{t:"無庫存",d:"盒子是空的",cls:"s-empty"}};
+Object.defineProperty(LEVEL,"low",{value:LEVEL.full,enumerable:false});
 export const KINDS=[]; // 回報不再選種類或尺寸（2026-12 拿掉）；舊回報裡的種類仍保留在資料庫與 CSV
 export const STALE_H=48, CONFLICT_MIN=60, COOLDOWN_MIN=5;
 
@@ -38,16 +41,16 @@ export function status(reports,id,now=Date.now(),rulings=[]){
     const r=rulings.filter(x=>x.loc===id&&x.at>=a.at).pop(), v=r&&LEVEL[r.verdict];
     return{key:"conflict",label:"回報不一致",why:"一小時內有人說「"+LEVEL[a.lv].t+"」、有人說「"+LEVEL[b.lv].t+"」"+(r?"。AI 判斷："+(v?"較可能是「"+v.t+"」，":"")+r.reason:""),cls:"s-unk",rank:2,rs};
   }
-  const rank={full:0,low:1,empty:4}[a.lv];
-  return{key:a.lv,label:LEVEL[a.lv].t,cls:LEVEL[a.lv].cls,rank,rs};
+  const lv=a.lv==="low"?"full":a.lv, rank={full:0,empty:4}[lv];
+  return{key:lv,label:LEVEL[lv].t,cls:LEVEL[lv].cls,rank,rs};
 }
 
 export function ago(t,now=Date.now()){const m=Math.round((now-t)/MIN);if(m<1)return"剛剛";if(m<60)return m+" 分鐘前";const h=Math.floor(m/60);if(h<24)return h+" 小時前";return Math.floor(h/24)+" 天前"}
 
 // ===== 缺貨通知補貨群組的規則（2026-12 小橘確認）=====
-// ・各大教學館（性工坊交換站，id 開頭 ntuge-）要有 3 個不同的人回報「已用完」才通知；其他點 1 個人就通知
-// ・只算 24 小時內、而且在最後一筆「充足／剩少量」或補貨登記之後的「已用完」
-// ・保底：教學館第一筆「已用完」之後過了 4 個上班小時（週末、國定假日不算）還沒補也沒湊到門檻，也通知
+// ・各大教學館（性工坊交換站，id 開頭 ntuge-）要有 3 個不同的人回報「無庫存」才通知；其他點 1 個人就通知
+// ・只算 24 小時內、而且在最後一筆「有庫存」或補貨登記之後的「無庫存」
+// ・保底：教學館第一筆「無庫存」之後過了 4 個上班小時（週末、國定假日不算）還沒補也沒湊到門檻，也通知
 // ・同一段缺貨只通知一次
 export const NOTICE_STREAK_H=24, NOTICE_FALLBACK_H=4;
 export const noticeNeed=loc=>loc.startsWith("ntuge-")?3:1;
@@ -65,8 +68,8 @@ export function restockNotice(reports,loc,now=Date.now()){
   const cur=state(rs,now);
   const prev=rs.length?state(rs.slice(1),rs[0].at):{threshold:false,fallback:false};
   const notify=cur.threshold||cur.fallback;
-  const why=!cur.distinct?"目前不是缺貨":cur.threshold?(need>1?cur.distinct+" 個人回報已用完":"有人回報已用完")
-    :cur.fallback?"已用完超過 "+NOTICE_FALLBACK_H+" 個上班小時還沒補貨（"+cur.distinct+" 個人回報）":"已有 "+cur.distinct+"／"+need+" 個人回報已用完";
+  const why=!cur.distinct?"目前不是缺貨":cur.threshold?(need>1?cur.distinct+" 個人回報無庫存":"有人回報無庫存")
+    :cur.fallback?"無庫存超過 "+NOTICE_FALLBACK_H+" 個上班小時還沒補貨（"+cur.distinct+" 個人回報）":"已有 "+cur.distinct+"／"+need+" 個人回報無庫存";
   return{need,distinct:cur.distinct,first:cur.first,threshold:cur.threshold,fallback:cur.fallback,notify,alreadyNotified:prev.threshold||prev.fallback,why};
 }
 

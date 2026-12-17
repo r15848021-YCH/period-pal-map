@@ -145,7 +145,7 @@ const KEY="periodpal-demo-v2";
 
 function seed(){const n=Date.now();return[
   {loc:"cph-6f",lv:"full",at:n-50*MIN},{loc:"cph-6f",lv:"full",at:n-3*H},
-  {loc:"medlib-2f",lv:"low",at:n-25*MIN},
+  {loc:"medlib-2f",lv:"full",at:n-25*MIN},
   {loc:"basicmed-4f",lv:"empty",at:n-20*MIN}
 ].map(r=>({...r,demo:true}))}
 let reports=[];
@@ -211,7 +211,7 @@ function viewMap(){
     loadErr?h("div",{class:"demo"},"暫時連不上回報資料，畫面可能不是最新的。請稍後重新整理。"):null,
     h("div",{class:"summary"},
       h("div",{class:"stat"},h("b",{style:"color:var(--ok)"},String(n(["full","low"]))),h("small",{},"點有庫存")),
-      h("div",{class:"stat"},h("b",{style:"color:var(--out)"},String(n(["empty"]))),h("small",{},"點已用完")),
+      h("div",{class:"stat"},h("b",{style:"color:var(--out)"},String(n(["empty"]))),h("small",{},"點無庫存")),
       h("div",{class:"stat"},h("b",{style:"color:var(--unk)"},String(n(["stale","conflict","none"]))),h("small",{},"點待確認"))),
     h("p",{class:"note"},"這是 "+new Date(loadedAt||Date.now()).toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Taipei"})+" 的各點狀態。"+(staff?"工作人員模式：每個點都可以回報或標記補貨。":"要回報狀況，請掃補給點旁邊的 QR 碼。")),
     h("div",{class:"filters"},
@@ -277,7 +277,7 @@ function viewRestock(id){
   const l=LOCS.find(x=>x.id===id);
   if(!l){show(h("p",{class:"note"},"找不到這個地點，QR 碼可能已經更換。"),h("a",{class:"link",href:"#map"},"回到總覽"));return}
   const s=status(id), err=h("p",{class:"note",role:"alert",style:"color:var(--out)"});
-  const btn=h("button",{class:"submit"},"補好了，標記為「充足」");
+  const btn=h("button",{class:"submit"},"補好了，標記為「有庫存」");
   btn.addEventListener("click",async()=>{
     const r={loc:id,lv:"full",kinds:[],at:Date.now(),restock:true};
     if(LIVE){
@@ -286,11 +286,11 @@ function viewRestock(id){
         const out=await res.json().catch(()=>({}));
         if(!res.ok)throw new Error(out.error||"送出失敗，請再試一次。");
         r.at=out.report.at}
-      catch(e){err.textContent=e.message.includes("fetch")?"網路不穩，請再試一次。":e.message;btn.disabled=false;btn.textContent="補好了，標記為「充足」";return}
+      catch(e){err.textContent=e.message.includes("fetch")?"網路不穩，請再試一次。":e.message;btn.disabled=false;btn.textContent="補好了，標記為「有庫存」";return}
     }
     reports.push(r);markMine(id,r.at);save();
     show(h("div",{class:"thanks"},h("h3",{},"已記錄補貨，謝謝！"),
-      h("p",{},l.bldg+" "+l.spot+" 現在顯示「充足」，並註明剛補過貨。"),
+      h("p",{},l.bldg+" "+l.spot+" 現在顯示「有庫存」，並註明剛補過貨。"),
       h("a",{class:"again",href:"#qr"},"回到 QR 碼頁")));
   });
   show(h("div",{class:"rep"},
@@ -319,7 +319,7 @@ function viewQR(){
   show(
     h("div",{class:"filters"},...[["report","同學回報用"],["restock","補充端用"]].map(([k,t])=>h("button",{class:"chipbtn","aria-pressed":String(qrMode===k),onclick:()=>{qrMode=k;viewQR()}},t))),
     h("p",{class:"note",style:"margin-top:16px;font-size:14px;color:var(--fg)"},qrMode==="restock"
-      ?"補充端 QR 碼給負責補貨的人（例如性工坊）。補完貨掃一下、按一個按鈕，地圖就會顯示「充足」並註明剛補過貨。不要貼在置物盒旁，建議印出來由補貨的人帶著，或貼在儲物間。"
+      ?"補充端 QR 碼給負責補貨的人（例如性工坊）。補完貨掃一下、按一個按鈕，地圖就會顯示「有庫存」並註明剛補過貨。不要貼在置物盒旁，建議印出來由補貨的人帶著，或貼在儲物間。"
       :"每個補給點一張 QR 碼，貼在置物盒旁邊。同學掃描後會直接打開該點的回報頁，按一下就能送出。"),
     h("label",{class:"field",for:"base"},h("span",{style:"font-size:13px;font-weight:700"},"網站正式網址"),input,
       h("span",{class:"note",style:"margin:0"},"預設是你現在開的網址；要換網域時改這裡，QR 碼會自動更新。")),
