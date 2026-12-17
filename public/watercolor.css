@@ -1,19 +1,17 @@
 /* 好朋友 Pal 水彩插畫主題（2026-12）
-   奶油色水彩紙、淡黃水彩、咖啡色手寫字、會笑的小星星和月亮。
+   奶油色水彩紙、淡黃水彩、咖啡色粗黑體字、會笑的小星星和月亮。
    每頁在自己的 <style> 之後載入這支檔案，只蓋掉顏色、字體和裝飾，不動版面。 */
-@import url("https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap");
 
 :root,:root[data-theme="light"]{
-  --bg:#fdf8ec; --surface:#fffdf7; --fg:#4a3326; --muted:#86705f; --line:#eedcbc;
+  --bg:#f8edd3; --surface:#fffaf0; --fg:#3d2a1e; --muted:#7f6a58; --line:#efdfc0;
   --accent:#b9532c; --accent-ink:#ffffff; --accent-soft:#fcedb9;
   --ok:#3d7a4c; --ok-soft:#e6f1dc; --low:#a3630d; --low-soft:#fcefcf; --out:#c0392b; --out-soft:#fbe4dc;
   --unk:#7c7062; --unk-soft:#f1eadc;
   --pre:#d79a22; --pre-soft:#fcf0d0;
   --m1:#6f86b0; --m2:#9fb4cf; --m3:#c9b49c; --m4:#f1b94a; --m5:#e07a3c;
   --wc-yellow:#f7cb52; --wc-yellow-2:#fbe08e; --wc-yellow-deep:#e9a92c; --wc-red:#d9534a; --wc-blue:#8fb5d9;
-  --wc-shadow:0 1px 0 rgb(233 169 44 / .18),0 8px 22px -14px rgb(120 80 30 / .28);
-  --wc-hand:"LXGW WenKai TC","Klee One","Kaiti TC","STKaiti","DFKai-SB",var(--f-body,system-ui),serif;
-  --wc-blob:22px 18px 24px 16px / 18px 24px 16px 22px;
+  --wc-shadow:0 1px 1px rgb(150 110 50 / .12),0 10px 24px -12px rgb(140 95 30 / .30);
+  --wc-blob:26px;
   --wc-paper:url("img/wc/paper.svg");
   --wc-sky:url("img/wc/sky.svg");
   color-scheme:light;
@@ -37,20 +35,20 @@
   color-scheme:dark}
 
 /* 紙張與星空背景：紙紋鋪在 html，小星星小月亮固定在畫面後面 */
-html{background:var(--bg) var(--wc-paper)}
+html{background:var(--wc-paper),radial-gradient(60% 40% at 15% 10%,rgb(255 250 235 / .7),transparent 70%),radial-gradient(50% 35% at 90% 60%,rgb(255 246 222 / .6),transparent 70%),var(--bg);background-attachment:fixed}
 body{background:transparent!important;position:relative}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:var(--wc-sky) 0 0/380px 440px repeat;opacity:.85}
 @media (min-width:900px){body::before{background-size:460px 532px}}
 
 /* 標題用手寫感的楷體 */
-h1,h2,h3,.brand h1,.qtext,.myth,.hero .next,.thanks h3,.end h3,.rep h2,.site h3,.calhead b{font-family:var(--wc-hand);letter-spacing:.02em}
-.brand h1{font-weight:700;font-size:22px;color:var(--fg)}
-h2.sec,.group h2{font-family:var(--wc-hand);font-size:15px;letter-spacing:.06em;color:var(--fg);display:flex;align-items:center;gap:6px}
+h1,h2,h3,.brand h1,.qtext,.myth,.hero .next,.thanks h3,.end h3,.rep h2,.site h3,.calhead b{font-family:var(--f-body);font-weight:900;color:var(--fg);letter-spacing:.02em}
+.brand h1{font-weight:900;font-size:21px;color:var(--fg)}
+h2.sec,.group h2{font-family:var(--f-body);font-weight:900;font-size:15px;letter-spacing:.06em;color:var(--fg);display:flex;align-items:center;gap:6px}
 h2.sec::before,.group h2::before{content:"";width:16px;height:16px;flex:none;background:url("img/wc/star.svg") center/contain no-repeat}
 
 /* 頂部：半透明紙張，左上角放人物 */
-header.top{background:rgb(253 248 236 / .9)!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-bottom:0!important}
+header.top{background:rgb(250 240 216 / .92)!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-bottom:0!important}
 header.top::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:8px;pointer-events:none;
   background:url("img/wc/brush.svg") center/100% 100% no-repeat;opacity:.55}
 .brand{align-items:center!important}
@@ -65,17 +63,17 @@ nav.tabs a{z-index:0}
 
 /* 卡片：水彩紙片，邊角不完全對稱 */
 .card,.stat,.list,.thanks,.qrcard,.site,.fb,.chat,.myth,.sm,.sm-area,.fact{
-  border-radius:var(--wc-blob)!important;border-color:var(--line)!important;box-shadow:var(--wc-shadow)}
+  border-radius:var(--wc-blob)!important;border-color:rgb(230 205 160 / .55)!important;box-shadow:var(--wc-shadow)}
 .card,.stat,.list,.thanks,.qrcard,.site,.fb,.chat,.myth{background:var(--surface) var(--wc-paper)}
-.demo{border-radius:var(--wc-blob);background:var(--accent-soft) var(--wc-paper);border:1px dashed var(--wc-yellow-deep)}
-.gcard .gi,.choice,.opt,.mbtn,.fbtn,.tf button,.calhead button,.btn,.chipbtn,.cell,.sm-btn,.field input,textarea.memo,.sm-area select{border-radius:16px 13px 17px 12px / 13px 17px 12px 16px}
+.demo{border-radius:20px;background:var(--accent-soft) var(--wc-paper);border:1px solid #f1d58a}
+.gcard .gi,.choice,.opt,.mbtn,.fbtn,.tf button,.calhead button,.btn,.cell,.sm-btn,.field input,textarea.memo,.sm-area select{border-radius:16px}
 .gcard .gi{background:radial-gradient(circle at 40% 35%,var(--wc-yellow-2),var(--accent-soft) 70%)}
 
 /* 主要按鈕：黃色水彩，咖啡色字 */
 .submit,.btn.primary,.btn-solid,.nav a.cta{
   background:radial-gradient(120% 140% at 30% 25%,var(--wc-yellow-2) 0,var(--wc-yellow) 55%,var(--wc-yellow-deep) 100%)!important;
-  color:#4a2e18!important;border:0!important;border-radius:18px 14px 19px 13px / 14px 19px 13px 18px!important;
-  box-shadow:inset 0 -3px 0 rgb(200 120 20 / .22),0 6px 14px -8px rgb(200 130 30 / .55)!important;font-family:var(--wc-hand);font-weight:700!important;letter-spacing:.04em}
+  color:#4a2e18!important;border:0!important;border-radius:18px!important;
+  box-shadow:inset 0 -3px 0 rgb(200 120 20 / .22),0 6px 14px -8px rgb(200 130 30 / .55)!important;font-family:var(--f-body);font-weight:900!important;letter-spacing:.04em}
 .submit:hover:not(:disabled),.btn.primary:hover,.btn-solid:hover,.nav a.cta:hover{filter:saturate(1.15) brightness(1.03)}
 .chipbtn[aria-pressed="true"]{background:var(--wc-yellow)!important;color:#4a2e18!important;border-color:var(--wc-yellow-deep)!important}
 .fbtn[aria-pressed="true"]{background:var(--accent-soft) !important;border-color:var(--wc-yellow-deep)!important}
@@ -100,3 +98,10 @@ nav.tabs a{z-index:0}
 
 /* 總覽頁頂部有「關於」連結：手機上把副標收起來，讓連結留在同一行 */
 @media (max-width:440px){.brand:has(a.about)>span{display:none}}
+
+/* 每個分頁最上面放一張對應的插畫（和 LINE 圖文選單同一組）；瀏覽器不支援 :has 時就不顯示 */
+main#app::before{content:none;display:block;height:128px;margin:14px auto -2px;background:center/contain no-repeat}
+body:has(#tab-map[aria-current="page"]) main#app::before{content:"";background-image:url("img/wc/ill-find.webp")}
+body:has(:is(#tab-today,#tab-cycle,#tab-mood)[aria-current="page"]) main#app::before{content:"";background-image:url("img/wc/ill-record.webp")}
+body:has(#tab-game[aria-current="page"]) main#app::before{content:"";background-image:url("img/wc/ill-game.webp")}
+body:has(#tab-badges[aria-current="page"]) main#app::before{content:"";background-image:url("img/wc/ill-badge.webp")}
