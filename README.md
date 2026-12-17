@@ -37,6 +37,7 @@ LINE Bot ───────┘    （D1 資料庫）       └─ LINE 通知
 | 檔案 | 用途 |
 | --- | --- |
 | `public/about.html` | 介紹頁（`/about`）：捲動時畫出補給路線、四個功能畫面側向滑過；捲動用 `public/vendor/` 裡的 Lenis，截圖在 `public/img/about/` |
+| `public/watercolor.css` | 水彩插畫主題（奶油紙底、淡黃水彩、手寫楷體、背景小星星與月亮），各頁在自己的樣式之後載入；圖案與去背人物在 `public/img/wc/` |
 | `public/index.html` | 好朋友地圖網頁（掃 QR Code 回報、各點 QR 碼） |
 | `public/pal.html` | 好朋友 Pal：在 LINE 裡打開的整合頁（今天／經期／心情／地圖／遊戲／徽章） |
 | `public/game.json` | 科普題庫：五關問答、三種難度挑戰（男朋友／自我照顧／高中選修生物）、迷思是真是假、一個月模擬（網頁與 LINE Bot 共用） |
