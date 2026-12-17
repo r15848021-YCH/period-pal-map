@@ -12,6 +12,7 @@ export const BADGES=[
   {id:"bf",icon:"💑",name:"貼心另一半",desc:"通過入門挑戰「男朋友」",test:p=>!!p.done?.bf},
   {id:"self",icon:"🌱",name:"照顧自己",desc:"通過中級挑戰「自我照顧」",test:p=>!!p.done?.self},
   {id:"bio",icon:"🧬",name:"生物小博士",desc:"通過進階挑戰「高中選修生物」",test:p=>!!p.done?.bio},
+  {id:"eq",icon:"⚖️",name:"月經平權小尖兵",desc:"通過入門挑戰「月經平權」",test:p=>!!p.done?.eq},
   {id:"sim",icon:"📅",name:"陪小月過一個月",desc:"完成一個月模擬",test:p=>(p.sim??-1)>=0},
   {id:"myth",icon:"🔍",name:"迷思破解王",desc:"迷思是真是假 10 題全對",test:p=>(p.myth||0)>=10},
   {id:"report",icon:"🗺️",name:"補給守護者",desc:"在地圖回報一次補給點狀況",test:p=>(p.reports||0)>=1},
