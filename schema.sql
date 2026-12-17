@@ -55,3 +55,17 @@ CREATE TABLE IF NOT EXISTS surveys (
   at      INTEGER NOT NULL,
   device  TEXT    NOT NULL
 );
+
+-- 站點募集（/station-form）：性工坊等夥伴回報校內現有的生理用品站點。data 是 JSON（校區、大樓、樓層、廁所、用品、提供者、聯絡方式、座標）；
+-- photo 是縮小後的照片（data URL），聯絡方式與照片只有工作人員看得到。status：pending → approved（出現在地圖上）／rejected。
+-- source 是 IP 的雜湊，只用來限制一天的投稿數。程式第一次用到時會自動建立這個表。
+CREATE TABLE IF NOT EXISTS stations (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  data    TEXT    NOT NULL,
+  photo   TEXT,
+  status  TEXT    NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  note    TEXT    NOT NULL DEFAULT '',
+  source  TEXT    NOT NULL DEFAULT '',
+  at      INTEGER NOT NULL,
+  updated INTEGER NOT NULL
+);
