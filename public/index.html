@@ -110,6 +110,22 @@ h2.area{font-size:17px;font-weight:900;margin:28px 0 0;color:var(--fg)}
 .submit:not(:disabled):active{transform:translateY(0) scale(.99)}
 .thanks .again{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:16px;border-radius:12px;border:1.5px solid var(--accent);color:var(--accent);font-weight:700;text-decoration:none}
 .thanks .again:hover{background:var(--accent-soft)}
+/* 交換站使用回饋問卷（回報頁最下面，選填） */
+.survey{margin-top:36px;padding:18px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.survey h3{margin:0;font-size:17px}
+.survey .lead{margin:4px 0 0;color:var(--muted);font-size:13px}
+.survey fieldset{border:0;margin:18px 0 0;padding:0;min-width:0}
+.survey legend{font-weight:700;font-size:14.5px;padding:0;margin-bottom:8px}
+.likert{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.likert button{font:inherit;font-weight:700;font-size:15px;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+.likert button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+.likert-ends{display:flex;justify-content:space-between;color:var(--muted);font-size:11.5px;margin-top:4px}
+.survey textarea{font:inherit;width:100%;min-height:72px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);resize:vertical}
+.survey .submit{margin-top:16px;background:var(--surface);color:var(--accent);border:2px solid var(--accent)}
+.survey .done{margin:10px 0 0;font-weight:700;color:var(--ok)}
+.sstats td,.sstats th{padding:6px 8px;text-align:left;border-top:1px solid var(--line);font-size:13px}
+.sstats{width:100%;border-collapse:collapse;margin-top:8px}
+.sstats td.n{font-family:var(--f-mono);text-align:right}
 @media (prefers-reduced-motion:no-preference){.choice,.submit{transition:border-color .15s,background .15s,transform .15s,filter .15s}}
 </style>
 <link rel="stylesheet" href="/watercolor.css">
@@ -185,9 +201,11 @@ function setStaffTabs(){document.getElementById("tab-qr").hidden=!staff;const t=
 setStaffTabs();
 function viewStaff(){
   if(staff){
+    const surveyBox=h("div");surveySummary().then(b=>surveyBox.replaceWith(b));
     show(h("div",{class:"rep"},h("h2",{},"工作人員模式已開啟"),
       h("p",{class:"note",style:"font-size:14px;color:var(--fg)"},"總覽頁會顯示每個點的「回報」與「補貨」連結，也可以打開各點 QR 碼頁。"),
       h("a",{class:"link",href:"#map"},"到總覽頁"),h("br"),
+      surveyBox,
       LIVE?h("button",{class:"reset",onclick:()=>{staff=false;staffKey="";try{localStorage.removeItem(KEY+"-staff")}catch(e){}setStaffTabs();location.hash="#map"}},"登出工作人員模式"):null));
     return;
   }
@@ -245,6 +263,7 @@ function viewReport(id){
   const s=status(id);
   const cooling=mine[id]&&Date.now()-mine[id]<COOLDOWN_MIN*MIN;
   const btn=h("button",{class:"submit",disabled:""},"送出回報");
+  const sv=surveyCard(id); // 同一張問卷在送出回報後保留在感謝畫面下面，已填的答案不會不見
   const hint=h("p",{class:"note"},cooling?"你剛剛回報過這裡，"+COOLDOWN_MIN+" 分鐘後可以再回報。":"先選一個狀況，就可以送出。");
   const choices=Object.entries(LEVEL).map(([k,v])=>h("button",{class:"choice "+v.cls,"aria-pressed":"false",onclick:e=>{pick=k;choices.forEach(c=>c.setAttribute("aria-pressed",String(c===e.currentTarget)));btn.disabled=!!cooling;if(!cooling)hint.textContent="不需要登入，也不會記錄你的身分。"}},
     h("span",{class:"dot","aria-hidden":"true"}),h("span",{},h("b",{},v.t),h("small",{},v.d))));
@@ -262,7 +281,7 @@ function viewReport(id){
     reports.push(r);markMine(id,r.at);save();
     show(h("div",{class:"thanks"},h("h3",{},"謝謝你的回報"),
       h("p",{},l.bldg+" "+l.spot+" 現在顯示為「"+status(id).label+"」，下一位同學查得到了。"),
-      h("a",{class:"again",href:"#map"},"看看其他地點")));
+      h("a",{class:"again",href:"#map"},"看看其他地點")),sv);
   });
   show(h("div",{class:"rep"},
     h("a",{class:"back",href:"#map"},"← 回到總覽"),
@@ -270,7 +289,59 @@ function viewReport(id){
     h("p",{class:"now"},s.rs.length?"目前顯示「"+s.label+"」，最後回報 "+ago(s.rs[0].at):"這裡還沒有人回報過"),
     h("p",{class:"q"},"這個點現在的狀況？"),h("div",{class:"choices"},...choices),
     btn,err,
-    hint));
+    hint),sv);
+}
+
+// ===== 交換站使用回饋問卷（回報頁最下面，選填）=====
+// 三題 1–5 分（非常不同意 → 非常同意），加一段選填留言；key 對應資料庫欄位，改題目文字不用動資料庫
+const SURVEY_Q=[
+  ["access","這個交換站讓我更容易取得生理用品"],
+  ["satisfy","我對這個交換站整體感到滿意"],
+  ["helped","這個交換站在我需要時幫上了忙"],
+];
+let surveyed={};try{surveyed=JSON.parse(localStorage.getItem(KEY+"-survey"))||{}}catch(e){}
+function surveyCard(id){
+  const ans={};
+  const btn=h("button",{class:"submit",disabled:""},"送出問卷");
+  const msg=h("p",{class:"note",role:"status"});
+  const done=surveyed[id]&&Date.now()-surveyed[id]<24*H;
+  const sets=SURVEY_Q.map(([k,q],i)=>{
+    const bs=[1,2,3,4,5].map(n=>h("button",{type:"button","aria-pressed":"false","aria-label":q+"："+n+" 分",onclick:()=>{ans[k]=n;bs.forEach((b,j)=>b.setAttribute("aria-pressed",String(j===n-1)));btn.disabled=false}},String(n)));
+    return h("fieldset",{},h("legend",{},(i+1)+". "+q),h("div",{class:"likert"},...bs),h("div",{class:"likert-ends","aria-hidden":"true"},h("span",{},"非常不同意"),h("span",{},"非常同意")));
+  });
+  const note=h("textarea",{id:"svnote",maxlength:"200",placeholder:"例如：希望多放夜用、位置不好找…（請不要留姓名或聯絡方式）"});
+  const card=h("section",{class:"survey","aria-labelledby":"svtitle"},
+    h("h3",{id:"svtitle"},"使用回饋問卷"),
+    h("p",{class:"lead"},"選填，約 30 秒。匿名，只用來改善交換站。"),
+    ...sets,
+    h("fieldset",{},h("legend",{},h("label",{for:"svnote"},"4. 想對我們說的話（選填）")),note),
+    btn,msg,
+    done?h("p",{class:"done"},"今天已經填過這一站了，再送一次會更新你的回答。"):null);
+  btn.addEventListener("click",async()=>{
+    const body={loc:id,...ans,note:note.value.trim(),device};
+    if(LIVE){
+      btn.disabled=true;btn.textContent="送出中…";msg.textContent="";
+      try{const res=await fetch(CONFIG.apiUrl+"/survey",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+        const out=await res.json().catch(()=>({}));if(!res.ok)throw new Error(out.error||"送出失敗，請再試一次。")}
+      catch(e){msg.textContent=e.message.includes("fetch")?"網路不穩，請再試一次。":e.message;btn.disabled=false;btn.textContent="送出問卷";return}
+    }
+    surveyed[id]=Date.now();try{localStorage.setItem(KEY+"-survey",JSON.stringify(surveyed))}catch(e){}
+    card.replaceChildren(h("h3",{},"謝謝你填寫問卷"),h("p",{class:"lead"},"你的回饋會幫助我們決定交換站要放在哪裡、放什麼。"));
+  });
+  return card;
+}
+async function surveySummary(){
+  const box=h("div",{class:"group"},h("h2",{},"使用回饋問卷"),h("p",{class:"note"},"載入中…"));
+  if(!LIVE){box.lastChild.textContent="示範模式沒有問卷資料。";return box}
+  try{const r=await fetch(CONFIG.apiUrl+"/survey?key="+encodeURIComponent(staffKey),{cache:"no-store"});if(!r.ok)throw new Error(r.status);
+    const j=await r.json(), f=v=>v==null?"–":(+v).toFixed(1);
+    const name=id=>{const l=LOCS.find(x=>x.id===id);return l?l.bldg+" "+l.spot:id};
+    const rows=j.byLoc.sort((a,b)=>b.n-a.n).map(x=>h("tr",{},h("td",{},name(x.loc)),h("td",{class:"n"},String(x.n)),h("td",{class:"n"},f(x.access)),h("td",{class:"n"},f(x.satisfy)),h("td",{class:"n"},f(x.helped))));
+    box.lastChild.replaceWith(rows.length?h("table",{class:"sstats"},h("thead",{},h("tr",{},h("th",{},"地點"),h("th",{},"份數"),h("th",{},"更容易取得"),h("th",{},"滿意"),h("th",{},"有幫上忙"))),h("tbody",{},...rows)):h("p",{class:"note"},"還沒有人填問卷。"),
+      h("p",{class:"note"},"平均分數，1 = 非常不同意、5 = 非常同意。"),
+      ...j.notes.slice(0,10).map(n=>h("p",{class:"note",style:"color:var(--fg)"},"「"+n.note+"」 — "+name(n.loc)+"，"+ago(n.at))));
+  }catch(e){box.lastChild.textContent="問卷統計暫時載入不了。"}
+  return box;
 }
 
 let qrMode="report"; // report = 同學回報用（貼在置物盒旁）；restock = 補充端用（給補貨的人，例如性工坊）

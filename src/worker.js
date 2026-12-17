@@ -2,6 +2,8 @@
 // - 網頁：public/ 底下的檔案由 Cloudflare 直接提供
 // - /api/reports      GET 最近 7 天回報；POST 新增一筆回報
 // - /api/staff        檢查工作人員密碼（?key=STAFF_KEY 或 ADMIN_KEY）
+// - /api/survey      POST 交換站使用回饋問卷（匿名，選填）；GET 各點統計（需工作人員密碼）
+// - /api/survey.csv   下載全部問卷（需 ?key=ADMIN_KEY）
 // - /api/export.csv   下載全部回報（需 ?key=ADMIN_KEY），給系辦與評鑑用
 // - /api/line         LINE Bot webhook：查詢各樓層狀態、問 AI、每日紀錄按鈕（回報只能掃現場 QR 碼）
 // - /api/config       給 LINE 內網頁（pal.html）的 LIFF ID
@@ -31,6 +33,9 @@ export default {
     if(p==="/api/reports"&&req.method==="GET")return json({reports:await recent(env),rulings:await loadRulings(env)});
     if(p==="/api/reports"&&req.method==="POST")return postReport(req,env,ctx);
     if(p==="/api/export.csv"&&req.method==="GET")return exportCsv(url,env);
+    if(p==="/api/survey"&&req.method==="POST")return postSurvey(req,env);
+    if(p==="/api/survey"&&req.method==="GET")return surveyStats(url,env);
+    if(p==="/api/survey.csv"&&req.method==="GET")return surveyCsv(url,env);
     if(p==="/api/line"&&req.method==="POST")return lineWebhook(req,env,ctx,url.origin);
     if(p==="/api/line/status"&&req.method==="GET")return lineStatus(env);
     if(p==="/api/staff"&&req.method==="GET")return staffCheck(url,env);
@@ -69,6 +74,7 @@ function staffCheck(url,env){
   const k=url.searchParams.get("key")||"", ok=[env.STAFF_KEY,env.ADMIN_KEY].filter(Boolean);
   return ok.length&&ok.includes(k)?json({ok:true}):json({error:"密碼不正確"},401);
 }
+const isStaff=(url,env)=>{const k=url.searchParams.get("key")||"";return[env.STAFF_KEY,env.ADMIN_KEY].filter(Boolean).includes(k)};
 function adminOnly(url,env,fn){
   if(!env.ADMIN_KEY||url.searchParams.get("key")!==env.ADMIN_KEY)return json({error:"需要正確的 key"},401);
   return fn();
@@ -90,6 +96,42 @@ async function postReport(req,env,ctx){
   return json(r.error?{error:r.error}:{ok:true,report:r.report},r.status||200);
 }
 
+
+// 交換站使用回饋問卷：回報頁最下面的選填問卷，三題 1–5 分（非常不同意 → 非常同意）加一段選填留言。
+// 題目在 public/index.html 的 SURVEY_Q；不存身分，同一支手機對同一個點一天只收一份（再填會覆蓋當天那份）。
+const SURVEY_KEYS=["access","satisfy","helped"];
+async function surveyTable(env){
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS surveys (id INTEGER PRIMARY KEY AUTOINCREMENT, loc TEXT NOT NULL, access INTEGER, satisfy INTEGER, helped INTEGER, note TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, device TEXT NOT NULL)").run();
+}
+async function postSurvey(req,env){
+  let b;try{b=await req.json()}catch(e){return json({error:"格式錯誤"},400)}
+  if(typeof b.device!=="string"||!/^[A-Za-z0-9-]{8,64}$/.test(b.device))return json({error:"缺少匿名代碼"},400);
+  if(!LOCS.some(l=>l.id===b.loc))return json({error:"找不到這個地點"},400);
+  const v=SURVEY_KEYS.map(k=>Number.isInteger(b[k])&&b[k]>=1&&b[k]<=5?b[k]:null);
+  if(v.every(x=>x==null))return json({error:"請至少回答一題"},400);
+  const note=typeof b.note==="string"?b.note.trim().slice(0,200):"";
+  await surveyTable(env);
+  const now=Date.now(), device="web:"+b.device;
+  await env.DB.prepare("DELETE FROM surveys WHERE device=? AND loc=? AND at>?").bind(device,b.loc,now-24*H).run();
+  await env.DB.prepare("INSERT INTO surveys (loc,access,satisfy,helped,note,at,device) VALUES (?,?,?,?,?,?,?)").bind(b.loc,...v,note,now,device).run();
+  return json({ok:true});
+}
+async function surveyStats(url,env){
+  if(!isStaff(url,env))return json({error:"需要工作人員密碼"},401);
+  await surveyTable(env);
+  const {results}=await env.DB.prepare("SELECT loc,COUNT(*) AS n,AVG(access) AS access,AVG(satisfy) AS satisfy,AVG(helped) AS helped FROM surveys GROUP BY loc").all();
+  const notes=(await env.DB.prepare("SELECT loc,note,at FROM surveys WHERE note<>'' ORDER BY at DESC LIMIT 30").all()).results;
+  return json({byLoc:results,notes});
+}
+async function surveyCsv(url,env){
+  if(!env.ADMIN_KEY||url.searchParams.get("key")!==env.ADMIN_KEY)return new Response("需要正確的 key",{status:401});
+  await surveyTable(env);
+  const {results}=await env.DB.prepare("SELECT id,loc,access,satisfy,helped,note,at FROM surveys ORDER BY at").all();
+  const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const name=id=>{const l=LOCS.find(x=>x.id===id);return l?l.bldg+" "+l.spot:id};
+  const rows=results.map(r=>[r.id,new Date(r.at).toLocaleString("sv-SE",{timeZone:"Asia/Taipei"}),name(r.loc),r.access,r.satisfy,r.helped,r.note].map(q).join(","));
+  return new Response("\ufeff"+["編號,時間（台北）,地點,更容易取得,整體滿意,有幫上忙,留言",...rows].join("\r\n"),{headers:{"content-type":"text/csv; charset=utf-8","content-disposition":"attachment; filename=survey.csv"}});
+}
 
 // 每小時排程：教學館缺貨沒湊到 3 個人、但剛滿 4 個上班小時的，補發一次保底通知
 async function overdueEmpty(env,now=Date.now()){

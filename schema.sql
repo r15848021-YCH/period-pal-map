@@ -42,3 +42,16 @@ CREATE TABLE IF NOT EXISTS rulings (
   reason  TEXT    NOT NULL,
   model   TEXT    NOT NULL DEFAULT ''
 );
+
+-- 交換站使用回饋問卷（回報頁最下面，選填）。三題 1–5 分：access 更容易取得、satisfy 整體滿意、helped 有幫上忙；
+-- note 是選填留言（最多 200 字）。不存身分，device 只用來讓同一支手機對同一點一天只算一份。程式第一次寫入時會自動建立。
+CREATE TABLE IF NOT EXISTS surveys (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  loc     TEXT    NOT NULL,
+  access  INTEGER,
+  satisfy INTEGER,
+  helped  INTEGER,
+  note    TEXT    NOT NULL DEFAULT '',
+  at      INTEGER NOT NULL,
+  device  TEXT    NOT NULL
+);
