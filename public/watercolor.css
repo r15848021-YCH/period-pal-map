@@ -1,0 +1,102 @@
+/* 好朋友 Pal 水彩插畫主題（2026-12）
+   奶油色水彩紙、淡黃水彩、咖啡色手寫字、會笑的小星星和月亮。
+   每頁在自己的 <style> 之後載入這支檔案，只蓋掉顏色、字體和裝飾，不動版面。 */
+@import url("https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap");
+
+:root,:root[data-theme="light"]{
+  --bg:#fdf8ec; --surface:#fffdf7; --fg:#4a3326; --muted:#86705f; --line:#eedcbc;
+  --accent:#b9532c; --accent-ink:#ffffff; --accent-soft:#fcedb9;
+  --ok:#3d7a4c; --ok-soft:#e6f1dc; --low:#a3630d; --low-soft:#fcefcf; --out:#c0392b; --out-soft:#fbe4dc;
+  --unk:#7c7062; --unk-soft:#f1eadc;
+  --pre:#d79a22; --pre-soft:#fcf0d0;
+  --m1:#6f86b0; --m2:#9fb4cf; --m3:#c9b49c; --m4:#f1b94a; --m5:#e07a3c;
+  --wc-yellow:#f7cb52; --wc-yellow-2:#fbe08e; --wc-yellow-deep:#e9a92c; --wc-red:#d9534a; --wc-blue:#8fb5d9;
+  --wc-shadow:0 1px 0 rgb(233 169 44 / .18),0 8px 22px -14px rgb(120 80 30 / .28);
+  --wc-hand:"LXGW WenKai TC","Klee One","Kaiti TC","STKaiti","DFKai-SB",var(--f-body,system-ui),serif;
+  --wc-blob:22px 18px 24px 16px / 18px 24px 16px 22px;
+  --wc-paper:url("img/wc/paper.svg");
+  --wc-sky:url("img/wc/sky.svg");
+  color-scheme:light;
+}
+/* 夜晚：深藍紫的星空紙，星星和月亮變成主角 */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#211c2c; --surface:#2b2539; --fg:#fbf1dc; --muted:#c3b6a4; --line:#40375a;
+  --accent:#f7cb52; --accent-ink:#3b2a10; --accent-soft:#3e3546;
+  --ok:#8fd19e; --ok-soft:#1f3328; --low:#f4c062; --low-soft:#3b3020; --out:#ff9a8a; --out-soft:#40232a;
+  --unk:#bdb2a6; --unk-soft:#332d40; --pre:#f3c468; --pre-soft:#3b3122;
+  --m1:#9fb0de; --m2:#b9c8e3; --m3:#d6c4ae; --m4:#f7cb52; --m5:#ff9f6b;
+  --wc-shadow:0 10px 26px -16px rgb(0 0 0 / .6);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#211c2c; --surface:#2b2539; --fg:#fbf1dc; --muted:#c3b6a4; --line:#40375a;
+  --accent:#f7cb52; --accent-ink:#3b2a10; --accent-soft:#3e3546;
+  --ok:#8fd19e; --ok-soft:#1f3328; --low:#f4c062; --low-soft:#3b3020; --out:#ff9a8a; --out-soft:#40232a;
+  --unk:#bdb2a6; --unk-soft:#332d40; --pre:#f3c468; --pre-soft:#3b3122;
+  --m1:#9fb0de; --m2:#b9c8e3; --m3:#d6c4ae; --m4:#f7cb52; --m5:#ff9f6b;
+  --wc-shadow:0 10px 26px -16px rgb(0 0 0 / .6);
+  color-scheme:dark}
+
+/* 紙張與星空背景：紙紋鋪在 html，小星星小月亮固定在畫面後面 */
+html{background:var(--bg) var(--wc-paper)}
+body{background:transparent!important;position:relative}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:var(--wc-sky) 0 0/380px 440px repeat;opacity:.85}
+@media (min-width:900px){body::before{background-size:460px 532px}}
+
+/* 標題用手寫感的楷體 */
+h1,h2,h3,.brand h1,.qtext,.myth,.hero .next,.thanks h3,.end h3,.rep h2,.site h3,.calhead b{font-family:var(--wc-hand);letter-spacing:.02em}
+.brand h1{font-weight:700;font-size:22px;color:var(--fg)}
+h2.sec,.group h2{font-family:var(--wc-hand);font-size:15px;letter-spacing:.06em;color:var(--fg);display:flex;align-items:center;gap:6px}
+h2.sec::before,.group h2::before{content:"";width:16px;height:16px;flex:none;background:url("img/wc/star.svg") center/contain no-repeat}
+
+/* 頂部：半透明紙張，左上角放人物 */
+header.top{background:rgb(253 248 236 / .9)!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-bottom:0!important}
+header.top::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:8px;pointer-events:none;
+  background:url("img/wc/brush.svg") center/100% 100% no-repeat;opacity:.55}
+.brand{align-items:center!important}
+.brand .mascot{width:46px;height:auto;margin:-4px -2px -8px -4px;flex:none;filter:drop-shadow(0 2px 2px rgb(200 140 40 / .25));transform-origin:50% 90%}
+@media (prefers-reduced-motion:no-preference){.brand .mascot{animation:wc-sway 5s ease-in-out infinite}}
+@keyframes wc-sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+nav.tabs a{border-bottom:0!important;position:relative;font-weight:700}
+nav.tabs a[aria-current="page"]{color:var(--fg)!important}
+nav.tabs a[aria-current="page"]::after{content:"";position:absolute;left:4px;right:4px;bottom:2px;height:9px;z-index:-1;
+  background:url("img/wc/brush.svg") center/100% 100% no-repeat}
+nav.tabs a{z-index:0}
+
+/* 卡片：水彩紙片，邊角不完全對稱 */
+.card,.stat,.list,.thanks,.qrcard,.site,.fb,.chat,.myth,.sm,.sm-area,.fact{
+  border-radius:var(--wc-blob)!important;border-color:var(--line)!important;box-shadow:var(--wc-shadow)}
+.card,.stat,.list,.thanks,.qrcard,.site,.fb,.chat,.myth{background:var(--surface) var(--wc-paper)}
+.demo{border-radius:var(--wc-blob);background:var(--accent-soft) var(--wc-paper);border:1px dashed var(--wc-yellow-deep)}
+.gcard .gi,.choice,.opt,.mbtn,.fbtn,.tf button,.calhead button,.btn,.chipbtn,.cell,.sm-btn,.field input,textarea.memo,.sm-area select{border-radius:16px 13px 17px 12px / 13px 17px 12px 16px}
+.gcard .gi{background:radial-gradient(circle at 40% 35%,var(--wc-yellow-2),var(--accent-soft) 70%)}
+
+/* 主要按鈕：黃色水彩，咖啡色字 */
+.submit,.btn.primary,.btn-solid,.nav a.cta{
+  background:radial-gradient(120% 140% at 30% 25%,var(--wc-yellow-2) 0,var(--wc-yellow) 55%,var(--wc-yellow-deep) 100%)!important;
+  color:#4a2e18!important;border:0!important;border-radius:18px 14px 19px 13px / 14px 19px 13px 18px!important;
+  box-shadow:inset 0 -3px 0 rgb(200 120 20 / .22),0 6px 14px -8px rgb(200 130 30 / .55)!important;font-family:var(--wc-hand);font-weight:700!important;letter-spacing:.04em}
+.submit:hover:not(:disabled),.btn.primary:hover,.btn-solid:hover,.nav a.cta:hover{filter:saturate(1.15) brightness(1.03)}
+.chipbtn[aria-pressed="true"]{background:var(--wc-yellow)!important;color:#4a2e18!important;border-color:var(--wc-yellow-deep)!important}
+.fbtn[aria-pressed="true"]{background:var(--accent-soft) !important;border-color:var(--wc-yellow-deep)!important}
+.btn.danger{color:var(--out);border-color:color-mix(in srgb,var(--out) 60%,transparent)}
+
+/* 進度條、經期格子：用暖色水彩 */
+.pbar,.cbar,.phase .bar{background:color-mix(in srgb,var(--line) 70%,transparent)}
+.pbar i,.cbar .p{background:linear-gradient(90deg,var(--wc-yellow),var(--wc-red))!important}
+.cell{background:color-mix(in srgb,var(--surface) 85%,transparent)}
+.cell.per{background:radial-gradient(circle at 40% 35%,#ee8a76,var(--wc-red))!important;color:#fff!important}
+.cell.pred{border-color:var(--wc-red)!important}
+.cell.sel{outline-color:var(--wc-yellow-deep)!important}
+.chat .bub{background:var(--accent-soft)}
+.opt.right{background:var(--ok-soft) var(--wc-paper)} .opt.wrong{background:var(--out-soft) var(--wc-paper)}
+
+/* 夜晚模式的頂部 */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) header.top{background:rgb(33 28 44 / .88)!important}
+  :root:not([data-theme="light"]) .submit,:root:not([data-theme="light"]) .btn.primary{color:#3b2a10!important}}
+:root[data-theme="dark"] header.top{background:rgb(33 28 44 / .88)!important}
+
+@media (prefers-reduced-motion:reduce){.brand .mascot{animation:none}}
+
+/* 總覽頁頂部有「關於」連結：手機上把副標收起來，讓連結留在同一行 */
+@media (max-width:440px){.brand:has(a.about)>span{display:none}}
