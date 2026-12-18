@@ -43,6 +43,19 @@ CREATE TABLE IF NOT EXISTS rulings (
   model   TEXT    NOT NULL DEFAULT ''
 );
 
+-- 交換站使用回饋問卷（回報頁最下面，選填）。三題 1–5 分：access 更容易取得、satisfy 整體滿意、helped 有幫上忙；
+-- note 是選填留言（最多 200 字）。不存身分，device 只用來讓同一支手機對同一點一天只算一份。程式第一次寫入時會自動建立。
+CREATE TABLE IF NOT EXISTS surveys (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  loc     TEXT    NOT NULL,
+  access  INTEGER,
+  satisfy INTEGER,
+  helped  INTEGER,
+  note    TEXT    NOT NULL DEFAULT '',
+  at      INTEGER NOT NULL,
+  device  TEXT    NOT NULL
+);
+
 -- 站點募集（/station-form）：性工坊等夥伴回報校內現有的生理用品站點。data 是 JSON（校區、大樓、樓層、廁所、用品、提供者、聯絡方式、座標）；
 -- photo 是縮小後的照片（data URL），聯絡方式與照片只有工作人員看得到。status：pending → approved（出現在地圖上）／rejected。
 -- source 是 IP 的雜湊，只用來限制一天的投稿數。程式第一次用到時會自動建立這個表。
