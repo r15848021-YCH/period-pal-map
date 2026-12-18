@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>好朋友 Pal・站點投稿審核</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+html{-webkit-text-size-adjust:100%}body{margin:0}[hidden]{display:none!important}
+:root{--bg:#fff6f8;--surface:#fff;--fg:#2b1d23;--muted:#6e5a62;--line:#f3dde4;--accent:#c2386f;--accent-ink:#fff;--accent-soft:#fde4ec;--out:#b3261e;--ok:#1f7a4d;--ok-soft:#e1f2e8;
+  --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.6}
+.wrap{max-width:640px;margin:0 auto;padding:20px 16px 64px}
+h1{font-size:22px;font-weight:900;margin:8px 0 4px}
+.lead{color:var(--muted);margin:0 0 12px;font-size:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.tabs button{font:inherit;font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+.card h2{font-size:17px;font-weight:900;margin:0}
+.meta{color:var(--muted);font-size:12px}
+dl{display:grid;grid-template-columns:6em 1fr;gap:4px 10px;margin:10px 0;font-size:14px}
+dt{color:var(--muted)}dd{margin:0}
+.photo{max-width:100%;max-height:260px;border-radius:12px;display:block;margin:8px 0}
+.edit{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.edit label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.edit .wide{grid-column:1/-1}
+input,select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);width:100%}
+.pin{height:200px;border-radius:12px;overflow:hidden;border:1px solid var(--line);grid-column:1/-1}
+.acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{font:inherit;font-weight:700;padding:9px 14px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.pill{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--accent-soft)}
+.pill.approved{background:var(--ok-soft);color:var(--ok)}
+.err{color:var(--out);font-weight:700}
+.empty{color:var(--muted);text-align:center;padding:24px 0}
+</style>
+<link rel="stylesheet" href="/watercolor.css">
+</head>
+<body>
+<div class="wrap">
+  <h1>站點投稿審核</h1>
+  <p class="lead">按「通過，上地圖」後，站點一分鐘內就會出現在好朋友 Pal 地圖上（只顯示資訊，不能即時回報）。聯絡方式和照片不會公開。表單網址：<a href="/station-form">/station-form</a></p>
+  <form id="login" class="card" hidden>
+    <label>工作人員密碼 <input type="password" id="key" autocomplete="current-password"></label>
+    <div class="acts"><button class="btn">登入</button></div><p class="err" id="login-err" hidden></p>
+  </form>
+  <div id="main" hidden>
+    <div class="tabs" id="tabs"></div>
+    <div id="list"></div>
+  </div>
+</div>
+<script type="module">
+const $=id=>document.getElementById(id);
+const KEY="periodpal-demo-v2-staff"; // 和總覽頁的工作人員模式共用登入
+const CAMPUS={main:"校總區",med:"醫學院區",other:"其他校區"};
+const ST={pending:"待審核",approved:"已上地圖",rejected:"已退回"};
+let key="";try{key=localStorage.getItem(KEY)||""}catch(e){}
+let all=[],tab="pending";
+function h(tag,a={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(a)){if(v==null)continue;if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}for(const k of kids.flat())if(k!=null&&k!=="")e.append(k);return e}
+const when=t=>new Date(t).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+
+async function load(){
+  const r=await fetch("/api/stations?key="+encodeURIComponent(key),{cache:"no-store"});
+  if(r.status===401){$("login").hidden=false;$("main").hidden=true;return false}
+  all=(await r.json()).stations;$("login").hidden=true;$("main").hidden=false;render();return true;
+}
+$("login").addEventListener("submit",async e=>{e.preventDefault();key=$("key").value;
+  if(await load())try{localStorage.setItem(KEY,key)}catch(e){}else{$("login-err").textContent="密碼不正確";$("login-err").hidden=false}});
+
+function render(){
+  $("tabs").replaceChildren(...Object.entries(ST).map(([k,t])=>h("button",{type:"button","aria-pressed":String(k===tab),onclick:()=>{tab=k;render()}},t+"（"+all.filter(s=>s.status===k).length+"）")));
+  const xs=all.filter(s=>s.status===tab);
+  $("list").replaceChildren(...(xs.length?xs.map(card):[h("p",{class:"empty"},"這裡沒有投稿")]));
+}
+
+let ML=null;
+function loadMap(){return ML??=new Promise((ok,no)=>{const u="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl";
+  document.head.append(h("link",{rel:"stylesheet",href:u+".css"}));const s=h("script",{src:u+".js"});s.onload=ok;s.onerror=no;document.head.append(s)})}
+
+function card(s){
+  const d=s.data, f={};
+  const inp=(k,label,v,wide)=>h("label",{class:wide?"wide":null},label,f[k]=h("input",{type:"text",value:v??""}));
+  const campusSel=f.campus=h("select",{},...["main","med"].map(k=>h("option",{value:k,selected:d.campus===k?"":null},CAMPUS[k])));
+  const lat=f.lat=h("input",{type:"text",value:d.lat??"",inputmode:"decimal"}), lng=f.lng=h("input",{type:"text",value:d.lng??"",inputmode:"decimal"});
+  const pin=h("div",{class:"pin"});
+  const err=h("p",{class:"err",hidden:""});
+  const rows=[["校區",CAMPUS[d.campus]],["位置",d.floors+"・"+d.rooms.join("、")+(d.roomNote?"（"+d.roomNote+"）":"")],["形式",d.form],
+    ["用品",d.products.join("、")+(d.productNote?"（"+d.productNote+"）":"")],["開放",d.hours],["提供",d.provider],["補貨",d.restock],
+    ["聯絡",d.contact],["填表人",d.submitter],["備註",d.note],["座標",d.lat!=null?d.lat+", "+d.lng:"沒有點，請在下面地圖點出位置"]].filter(([,v])=>v);
+  async function act(status){
+    err.hidden=true;
+    const edit={building:f.building.value,floors:f.floors.value,provider:f.provider.value,hours:f.hours.value,restock:f.restock.value,campus:campusSel.value,
+      lat:parseFloat(lat.value),lng:parseFloat(lng.value)};
+    const r=await fetch("/api/stations/review?key="+encodeURIComponent(key),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({id:s.id,status,edit})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){err.textContent=j.error||"失敗了";err.hidden=false;return}
+    await load();
+  }
+  const el=h("article",{class:"card"},
+    h("div",{},h("h2",{},d.building+" "+d.floors)," ",h("span",{class:"pill "+s.status},ST[s.status])),
+    h("div",{class:"meta"},"#"+s.id+"・"+when(s.at)+" 送出"),
+    h("dl",{},...rows.map(([k,v])=>[h("dt",{},k),h("dd",{},v)])),
+    s.photo?h("img",{class:"photo",src:s.photo,alt:"站點照片"}):null,
+    h("div",{class:"edit"},
+      h("div",{class:"wide meta"},"上地圖前可以修正（地圖上顯示的內容）："),
+      inp("building","大樓",d.building),inp("floors","樓層",d.floors),
+      h("label",{},"校區",campusSel),inp("provider","提供",d.provider),
+      inp("hours","開放時間",d.hours),inp("restock","補貨頻率",d.restock),
+      h("label",{},"緯度",lat),h("label",{},"經度",lng),pin),
+    err,
+    h("div",{class:"acts"},
+      s.status!=="approved"?h("button",{class:"btn",type:"button",onclick:()=>act("approved")},"通過，上地圖"):h("button",{class:"btn ghost",type:"button",onclick:()=>act("pending")},"從地圖下架"),
+      s.status==="pending"?h("button",{class:"btn ghost",type:"button",onclick:()=>act("rejected")},"退回（重複或有誤）"):null,
+      s.status==="rejected"?h("button",{class:"btn ghost",type:"button",onclick:()=>act("pending")},"移回待審核"):null));
+  loadMap().then(()=>{
+    const c=d.lng!=null?[d.lng,d.lat]:(d.campus==="med"?[121.5196,25.0405]:[121.5397,25.0174]);
+    const m=new maplibregl.Map({container:pin,style:"https://tiles.openfreemap.org/styles/positron",center:c,zoom:16,attributionControl:{compact:true}});
+    let mk=d.lng!=null?new maplibregl.Marker({color:"#c2386f"}).setLngLat(c).addTo(m):null;
+    m.on("click",e=>{const ll=[e.lngLat.lng,e.lngLat.lat];(mk??=new maplibregl.Marker({color:"#c2386f"}).addTo(m)).setLngLat(ll);
+      lat.value=ll[1].toFixed(6);lng.value=ll[0].toFixed(6)});
+  }).catch(()=>{pin.hidden=true});
+  return el;
+}
+if(!key||!await load())$("login").hidden=false;
+</script>
+</body>
+</html>

@@ -2,6 +2,8 @@
 // - 網頁：public/ 底下的檔案由 Cloudflare 直接提供
 // - /api/reports      GET 最近 7 天回報；POST 新增一筆回報
 // - /api/staff        檢查工作人員密碼（?key=STAFF_KEY 或 ADMIN_KEY）
+// - /api/survey      POST 交換站使用回饋問卷（匿名，選填）；GET 各點統計（需工作人員密碼）
+// - /api/survey.csv   下載全部問卷（需 ?key=ADMIN_KEY）
 // - /api/export.csv   下載全部回報（需 ?key=ADMIN_KEY），給系辦與評鑑用
 // - /api/line         LINE Bot webhook：查詢各樓層狀態、問 AI、每日紀錄按鈕（回報只能掃現場 QR 碼）
 // - /api/config       給 LINE 內網頁（pal.html）的 LIFF ID
@@ -11,13 +13,16 @@
 // - /api/agent/stats  只看 Agent 會讀到的統計，不呼叫 AI（需 ?key=ADMIN_KEY）
 // - /api/agent/ask    測試 LINE 自然語言查詢（需 ?key=ADMIN_KEY&q=問題）
 // - /api/agent/arbitrate 手動對一個地點跑矛盾裁決（需 ?key=ADMIN_KEY&loc=地點代號；加 &push=0 不通知）
+// - /api/stations    站點募集表單（/station-form）與審核（/station-review），見 src/stations.js
+// - /sites.json       地圖站點：public/sites.json 加上審核通過的投稿
 // - /game            科普遊戲獨立網址：用 pal.html，只顯示遊戲與徽章，並換上分享預覽用的標題與說明
 // - scheduled         每週一 09:00（台北）自動跑每週摘要 Agent；每小時補發教學館缺貨的保底通知。見 wrangler.toml 的 [triggers]
 import LOCS from "../public/locs.json";
 import SITES from "../public/sites.json";
 import GAME from "../public/game.json";
 import {LEVEL,KINDS,COOLDOWN_MIN,MIN,H,status,ago,workMs,restockNotice,noticeNeed,NOTICE_FALLBACK_H} from "../public/rules.js";
-import {BADGES,merge,taipeiDay,dailyQuestion,dailyPool} from "../public/game-rules.js";
+import {BADGES,merge,dailyPool} from "../public/game-rules.js";
+import {postStation,listStations,reviewStation,sitesJson} from "./stations.js";
 import {weeklySummary,supplyStats,gameStats as agentGameStats,askPal,arbitrate,loadRulings,campusOf,CAMPUS} from "./agent.js";
 
 const WINDOW_D=7;
@@ -31,6 +36,9 @@ export default {
     if(p==="/api/reports"&&req.method==="GET")return json({reports:await recent(env),rulings:await loadRulings(env)});
     if(p==="/api/reports"&&req.method==="POST")return postReport(req,env,ctx);
     if(p==="/api/export.csv"&&req.method==="GET")return exportCsv(url,env);
+    if(p==="/api/survey"&&req.method==="POST")return postSurvey(req,env);
+    if(p==="/api/survey"&&req.method==="GET")return surveyStats(url,env);
+    if(p==="/api/survey.csv"&&req.method==="GET")return surveyCsv(url,env);
     if(p==="/api/line"&&req.method==="POST")return lineWebhook(req,env,ctx,url.origin);
     if(p==="/api/line/status"&&req.method==="GET")return lineStatus(env);
     if(p==="/api/staff"&&req.method==="GET")return staffCheck(url,env);
@@ -41,6 +49,10 @@ export default {
     if(p==="/api/agent/stats"&&req.method==="GET")return adminOnly(url,env,async()=>json({supply:await supplyStats(env),game:await agentGameStats(env)}));
     if(p==="/api/agent/ask"&&req.method==="GET")return adminOnly(url,env,async()=>json(await askPal(env,url.searchParams.get("q"))));
     if(p==="/api/agent/arbitrate"&&req.method==="GET")return adminOnly(url,env,async()=>json(await arbitrate(env,url.searchParams.get("loc"),{push:url.searchParams.get("push")!=="0"})));
+    if(p==="/api/stations"&&req.method==="POST")return postStation(req,env,ctx,t=>env.LINE_OWNER_TO?lineApi(env,"push",{to:env.LINE_OWNER_TO,messages:[text(t)]}):Promise.resolve());
+    if(p==="/api/stations"&&req.method==="GET")return listStations(url,env);
+    if(p==="/api/stations/review"&&req.method==="POST")return reviewStation(req,url,env);
+    if(p==="/sites.json"&&req.method==="GET")return sitesJson(env);
     if(p.startsWith("/api/"))return json({error:"not found"},404);
     if(p==="/game"||p==="/game/")return gamePage(req,env);
     return env.ASSETS.fetch(req);
@@ -69,6 +81,7 @@ function staffCheck(url,env){
   const k=url.searchParams.get("key")||"", ok=[env.STAFF_KEY,env.ADMIN_KEY].filter(Boolean);
   return ok.length&&ok.includes(k)?json({ok:true}):json({error:"密碼不正確"},401);
 }
+const isStaff=(url,env)=>{const k=url.searchParams.get("key")||"";return[env.STAFF_KEY,env.ADMIN_KEY].filter(Boolean).includes(k)};
 function adminOnly(url,env,fn){
   if(!env.ADMIN_KEY||url.searchParams.get("key")!==env.ADMIN_KEY)return json({error:"需要正確的 key"},401);
   return fn();
@@ -90,6 +103,42 @@ async function postReport(req,env,ctx){
   return json(r.error?{error:r.error}:{ok:true,report:r.report},r.status||200);
 }
 
+
+// 交換站使用回饋問卷：回報頁最下面的選填問卷，三題 1–5 分（非常不同意 → 非常同意）加一段選填留言。
+// 題目在 public/index.html 的 SURVEY_Q；不存身分，同一支手機對同一個點一天只收一份（再填會覆蓋當天那份）。
+const SURVEY_KEYS=["access","satisfy","helped"];
+async function surveyTable(env){
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS surveys (id INTEGER PRIMARY KEY AUTOINCREMENT, loc TEXT NOT NULL, access INTEGER, satisfy INTEGER, helped INTEGER, note TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL, device TEXT NOT NULL)").run();
+}
+async function postSurvey(req,env){
+  let b;try{b=await req.json()}catch(e){return json({error:"格式錯誤"},400)}
+  if(typeof b.device!=="string"||!/^[A-Za-z0-9-]{8,64}$/.test(b.device))return json({error:"缺少匿名代碼"},400);
+  if(!LOCS.some(l=>l.id===b.loc))return json({error:"找不到這個地點"},400);
+  const v=SURVEY_KEYS.map(k=>Number.isInteger(b[k])&&b[k]>=1&&b[k]<=5?b[k]:null);
+  if(v.every(x=>x==null))return json({error:"請至少回答一題"},400);
+  const note=typeof b.note==="string"?b.note.trim().slice(0,200):"";
+  await surveyTable(env);
+  const now=Date.now(), device="web:"+b.device;
+  await env.DB.prepare("DELETE FROM surveys WHERE device=? AND loc=? AND at>?").bind(device,b.loc,now-24*H).run();
+  await env.DB.prepare("INSERT INTO surveys (loc,access,satisfy,helped,note,at,device) VALUES (?,?,?,?,?,?,?)").bind(b.loc,...v,note,now,device).run();
+  return json({ok:true});
+}
+async function surveyStats(url,env){
+  if(!isStaff(url,env))return json({error:"需要工作人員密碼"},401);
+  await surveyTable(env);
+  const {results}=await env.DB.prepare("SELECT loc,COUNT(*) AS n,AVG(access) AS access,AVG(satisfy) AS satisfy,AVG(helped) AS helped FROM surveys GROUP BY loc").all();
+  const notes=(await env.DB.prepare("SELECT loc,note,at FROM surveys WHERE note<>'' ORDER BY at DESC LIMIT 30").all()).results;
+  return json({byLoc:results,notes});
+}
+async function surveyCsv(url,env){
+  if(!env.ADMIN_KEY||url.searchParams.get("key")!==env.ADMIN_KEY)return new Response("需要正確的 key",{status:401});
+  await surveyTable(env);
+  const {results}=await env.DB.prepare("SELECT id,loc,access,satisfy,helped,note,at FROM surveys ORDER BY at").all();
+  const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const name=id=>{const l=LOCS.find(x=>x.id===id);return l?l.bldg+" "+l.spot:id};
+  const rows=results.map(r=>[r.id,new Date(r.at).toLocaleString("sv-SE",{timeZone:"Asia/Taipei"}),name(r.loc),r.access,r.satisfy,r.helped,r.note].map(q).join(","));
+  return new Response("\ufeff"+["編號,時間（台北）,地點,更容易取得,整體滿意,有幫上忙,留言",...rows].join("\r\n"),{headers:{"content-type":"text/csv; charset=utf-8","content-disposition":"attachment; filename=survey.csv"}});
+}
 
 // 每小時排程：教學館缺貨沒湊到 3 個人、但剛滿 4 個上班小時的，補發一次保底通知
 async function overdueEmpty(env,now=Date.now()){
@@ -256,7 +305,7 @@ const recordPrompt=(env,origin)=>({type:"template",altText:"每日紀錄",templa
 // 回報只能掃補給點旁邊的 QR 碼，確定回報的人在現場；LINE 只負責查詢
 const scanQR=()=>text("要回報，請直接掃補給點旁邊的 QR 碼，打開後按一下就能送出 🙏\n這樣能確定回報的人真的在現場，地圖會更準。",quick());
 
-// 今日一題：題目＋四個選項按鈕；作答後回覆解說，並記在這個帳號的遊戲進度（每日一題徽章）
+// 今日一題（2026-12 起不再出題）：舊訊息上的作答按鈕仍可用，作答後回覆解說
 const ABCD="ABCD";
 function quizMessage(q){
   return text("📝 今日一題\n\n"+q.q+"\n\n"+q.opts.map((o,i)=>ABCD[i]+". "+o).join("\n"),
@@ -264,14 +313,8 @@ function quizMessage(q){
 }
 async function answerQuiz(env,ev,id,a,origin){
   const q=[...dailyPool(GAME),...GAME.levels.flatMap(l=>l.qs)].find(x=>x.id===id);
-  if(!q)return text("找不到這一題，傳「今日一題」再試一次。");
-  let streak="";
-  if(ev.source?.userId&&id===dailyQuestion(GAME).id){
-    const user=await userKey(env,ev.source.userId), p=merge(await loadProgress(env,user),{days:[taipeiDay()]});
-    await saveProgress(env,user,p);
-    streak="\n\n你已經回答 "+p.days.length+" 天的今日一題"+(p.days.length>=7?"，拿到「每日一題 7 天」徽章！":"，累積 7 天可以拿徽章。");
-  }
-  return text((a===q.a?"⭕ 答對了！":"❌ 差一點，答案是 "+ABCD[q.a]+". "+q.opts[q.a])+"\n\n"+q.why+streak+"\n\n想學更多？到「科普遊戲」闖關。",menuQuick(env,origin)); // 舊訊息上的作答按鈕仍可用
+  if(!q)return text("找不到這一題，到「科普遊戲」闖關看看吧。");
+  return text((a===q.a?"⭕ 答對了！":"❌ 差一點，答案是 "+ABCD[q.a]+". "+q.opts[q.a])+"\n\n"+q.why+"\n\n想學更多？到「科普遊戲」闖關。",menuQuick(env,origin)); // 舊訊息上的作答按鈕仍可用
 }
 // 打開 LINE 內網頁的快速按鈕；還沒設定 LIFF_ID 時改開一般網頁
 function palUrl(env,origin,tab){return env.LIFF_ID?"https://liff.line.me/"+env.LIFF_ID+"?tab="+tab:origin+"/pal.html#"+tab}

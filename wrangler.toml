@@ -6,6 +6,7 @@ compatibility_date = "2026-09-01"
 [assets]
 directory = "./public"
 binding = "ASSETS"
+run_worker_first = ["/sites.json"]  # 地圖站點要加上審核通過的投稿（src/stations.js），所以先經過 Worker
 
 # 公開設定（不是密碼，可以寫在這裡）
 [vars]

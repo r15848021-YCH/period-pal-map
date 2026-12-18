@@ -1,7 +1,7 @@
 // 科普遊戲的徽章與進度規則：網頁與 Worker（LINE Bot 每日一題、進度同步）共用這一份
 // 進度格式：{done:{L1:true,bf:true}, best:{L1:4,bf:7}, sim:3, myth:8, reports:2, days:["2026-10-26"]}
 //   done/best 闖關與難度挑戰（bf/self/bio）是否過關與最高答對題數；sim 模擬最佳選擇數（-1 = 沒玩過）；myth 迷思最高答對數；
-//   reports 回報補給點次數；days 在 LINE 回答「今日一題」的日期（最多留 60 天）
+//   reports 回報補給點次數；days 以前回答「今日一題」的日期（2026-12 起網頁與 LINE 都拿掉今日一題，只保留舊資料）
 export const PASS=3;
 export const BADGES=[
   {id:"L1",icon:"🌙",name:"週期達人",desc:"通過「認識週期」",test:p=>!!p.done?.L1},
@@ -16,7 +16,6 @@ export const BADGES=[
   {id:"sim",icon:"📅",name:"陪小月過一個月",desc:"完成一個月模擬",test:p=>(p.sim??-1)>=0},
   {id:"myth",icon:"🔍",name:"迷思破解王",desc:"迷思是真是假 10 題全對",test:p=>(p.myth||0)>=10},
   {id:"report",icon:"🗺️",name:"補給守護者",desc:"在地圖回報一次補給點狀況",test:p=>(p.reports||0)>=1},
-  {id:"daily",icon:"💬",name:"每日一題 7 天",desc:"在 LINE 回答 7 天的今日一題",test:p=>(p.days||[]).length>=7},
 ];
 export const earned=p=>BADGES.filter(b=>b.test(p||{}));
 
