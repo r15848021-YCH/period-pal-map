@@ -245,7 +245,7 @@ textarea.memo{font:inherit;width:100%;min-height:64px;padding:10px 12px;border-r
 
 <script type="module">
 import {LEVEL,KINDS,COOLDOWN_MIN,status as rule,ago} from "./rules.js";
-import {PASS,BADGES,earned,merge,taipeiDay,dailyQuestion} from "./game-rules.js";
+import {PASS,BADGES,earned,merge} from "./game-rules.js";
 import {siteCard,createSiteMap,areaPicker,inArea} from "./sitemap.js";
 // ===== 設定區 =====
 const CONFIG={
@@ -693,12 +693,9 @@ function gcard(href,icon,title,sub,tag,locked){
 }
 function viewGame(){
   const lv=GAME.levels, passed=lv.filter(l=>GP.done[l.id]).length;
-  const dq=dailyQuestion(GAME), answered=GP.days.includes(taipeiDay());
   show(
     h("div",{class:"prog"},h("span",{},"闖關進度 "+passed+" / "+lv.length),h("a",{class:"link",href:"#badges"},"徽章 "+earned(GP).length+" / "+BADGES.length)),
     h("div",{class:"pbar"},h("i",{style:"width:"+passed/lv.length*100+"%"})),
-    h("h2",{class:"sec"},"今日一題"),
-    gcard("#daily","📝",answered?"今天答過了":"今天的題目",dq.q,answered?"✓":null),
     h("h2",{class:"sec"},"好朋友闖關"),
     h("div",{class:"lvlist"},...lv.map((l,i)=>{const locked=i>0&&!GP.done[lv[i-1].id]&&!GP.done[l.id];
       return gcard("#lv-"+l.id,locked?"🔒":BADGES.find(b=>b.id===l.id).icon,"第 "+(i+1)+" 關・"+l.name,locked?"先通過上一關就能解鎖":l.intro,GP.done[l.id]?"✓ "+GP.best[l.id]+"/"+l.qs.length:null,locked)})),
@@ -767,14 +764,6 @@ function viewTrack(id){
       "答對 "+score+" / "+t.qs.length+" 題"+(pass?"。":"，答對 "+t.pass+" 題就能過關，再試一次吧。"),
       pass&&others.length?h("p",{style:"text-align:center"},h("a",{class:"link",href:"#tr-"+others[0].id},"挑戰下一個主題：「"+others[0].name+"」 →")):null,
       resultShare({tab,title,score,total:t.qs.length,icon:pass?b.icon:"💪"}));
-  }});
-}
-function viewDaily(){
-  const q=dailyQuestion(GAME);
-  quizRun([q],{title:"今日一題・"+taipeiDay().slice(5).replace("-","/"),onEnd:score=>{
-    saveG({days:[taipeiDay()]});
-    const n=GP.days.length;
-    endScreen(score?"⭕":"📚",score?"答對了":"明天再挑戰","你已經回答 "+n+" 天的今日一題"+(n>=7?"，拿到「每日一題 7 天」徽章！":"，累積 7 天可以拿徽章。"));
   }});
 }
 function viewMyth(){
@@ -904,7 +893,7 @@ const TABS=GAME_ONLY?["game","badges"]:["today","cycle","mood","map","game","bad
 async function route(){
   const hs=location.hash.slice(1)||TABS[0];
   if(GAME_ONLY&&(hs.startsWith("r-")||["today","cycle","mood","map"].includes(hs))){location.replace("/pal#"+hs);return}
-  const tab=hs.startsWith("r-")?"map":["daily","sim","myth"].includes(hs)||hs.startsWith("lv-")||hs.startsWith("tr-")?"game":TABS.includes(hs)?hs:TABS[0];
+  const tab=hs.startsWith("r-")?"map":["sim","myth"].includes(hs)||hs.startsWith("lv-")||hs.startsWith("tr-")?"game":TABS.includes(hs)?hs:TABS[0];
   for(const t of TABS){const a=document.getElementById("tab-"+t);if(t===tab)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
   if(LIVE&&(tab==="map"||tab==="today")&&Date.now()-loadedAt>30e3){
     if(!loadedAt)show(h("p",{class:"note",style:"margin-top:24px"},"載入中…"));
@@ -914,7 +903,6 @@ async function route(){
   if(hs.startsWith("r-"))viewReport(hs.slice(2));
   else if(hs.startsWith("lv-"))viewLevel(hs.slice(3));
   else if(hs.startsWith("tr-"))viewTrack(hs.slice(3));
-  else if(hs==="daily")viewDaily();
   else if(hs==="sim")viewSim();
   else if(hs==="myth")viewMyth();
   else({today:viewToday,cycle:viewCycle,mood:viewMood,map:viewMap,game:viewGame,badges:viewBadges})[tab]();

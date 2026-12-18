@@ -19,7 +19,7 @@ import LOCS from "../public/locs.json";
 import SITES from "../public/sites.json";
 import GAME from "../public/game.json";
 import {LEVEL,KINDS,COOLDOWN_MIN,MIN,H,status,ago,workMs,restockNotice,noticeNeed,NOTICE_FALLBACK_H} from "../public/rules.js";
-import {BADGES,merge,taipeiDay,dailyQuestion,dailyPool} from "../public/game-rules.js";
+import {BADGES,merge,dailyPool} from "../public/game-rules.js";
 import {postStation,listStations,reviewStation,sitesJson} from "./stations.js";
 import {weeklySummary,supplyStats,gameStats as agentGameStats,askPal,arbitrate,loadRulings,campusOf,CAMPUS} from "./agent.js";
 
@@ -263,7 +263,7 @@ const recordPrompt=(env,origin)=>({type:"template",altText:"每日紀錄",templa
 // 回報只能掃補給點旁邊的 QR 碼，確定回報的人在現場；LINE 只負責查詢
 const scanQR=()=>text("要回報，請直接掃補給點旁邊的 QR 碼，打開後按一下就能送出 🙏\n這樣能確定回報的人真的在現場，地圖會更準。",quick());
 
-// 今日一題：題目＋四個選項按鈕；作答後回覆解說，並記在這個帳號的遊戲進度（每日一題徽章）
+// 今日一題（2026-12 起不再出題）：舊訊息上的作答按鈕仍可用，作答後回覆解說
 const ABCD="ABCD";
 function quizMessage(q){
   return text("📝 今日一題\n\n"+q.q+"\n\n"+q.opts.map((o,i)=>ABCD[i]+". "+o).join("\n"),
@@ -271,14 +271,8 @@ function quizMessage(q){
 }
 async function answerQuiz(env,ev,id,a,origin){
   const q=[...dailyPool(GAME),...GAME.levels.flatMap(l=>l.qs)].find(x=>x.id===id);
-  if(!q)return text("找不到這一題，傳「今日一題」再試一次。");
-  let streak="";
-  if(ev.source?.userId&&id===dailyQuestion(GAME).id){
-    const user=await userKey(env,ev.source.userId), p=merge(await loadProgress(env,user),{days:[taipeiDay()]});
-    await saveProgress(env,user,p);
-    streak="\n\n你已經回答 "+p.days.length+" 天的今日一題"+(p.days.length>=7?"，拿到「每日一題 7 天」徽章！":"，累積 7 天可以拿徽章。");
-  }
-  return text((a===q.a?"⭕ 答對了！":"❌ 差一點，答案是 "+ABCD[q.a]+". "+q.opts[q.a])+"\n\n"+q.why+streak+"\n\n想學更多？到「科普遊戲」闖關。",menuQuick(env,origin)); // 舊訊息上的作答按鈕仍可用
+  if(!q)return text("找不到這一題，到「科普遊戲」闖關看看吧。");
+  return text((a===q.a?"⭕ 答對了！":"❌ 差一點，答案是 "+ABCD[q.a]+". "+q.opts[q.a])+"\n\n"+q.why+"\n\n想學更多？到「科普遊戲」闖關。",menuQuick(env,origin)); // 舊訊息上的作答按鈕仍可用
 }
 // 打開 LINE 內網頁的快速按鈕；還沒設定 LIFF_ID 時改開一般網頁
 function palUrl(env,origin,tab){return env.LIFF_ID?"https://liff.line.me/"+env.LIFF_ID+"?tab="+tab:origin+"/pal.html#"+tab}

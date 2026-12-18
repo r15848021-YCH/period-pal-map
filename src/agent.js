@@ -59,7 +59,6 @@ function safeKinds(k){try{return JSON.parse(k)||[]}catch(e){return[]}}
 export async function gameStats(env,now=Date.now()){
   const {results}=await env.DB.prepare("SELECT data,at FROM progress").all();
   const ps=results.map(r=>{try{return{...JSON.parse(r.data),_at:r.at}}catch(e){return{_at:r.at}}});
-  const weekDays=new Set(Array.from({length:7},(_,i)=>taipeiDay(now-i*24*H)));
   const levels=GAME.levels.map(l=>{
     const id=l.id, tried=ps.filter(p=>p.best?.[id]!==undefined);
     return{關卡:l.name,嘗試人數:tried.length,過關人數:ps.filter(p=>p.done?.[id]).length,
@@ -68,7 +67,6 @@ export async function gameStats(env,now=Date.now()){
   return{
     玩家總數:ps.length,
     本週有進度更新的玩家:ps.filter(p=>p._at>now-WEEK).length,
-    本週回答今日一題的人數:ps.filter(p=>(p.days||[]).some(d=>weekDays.has(d))).length,
     各關卡:levels,
     各徽章人數:Object.fromEntries(BADGES.map(b=>[b.name,ps.filter(p=>b.test(p)).length])),
     說明:"系統只記每關最高答對題數與是否過關，沒有逐題作答紀錄，所以只能看出哪一關最難，看不出哪一題錯最多。",
