@@ -89,6 +89,7 @@ h2.sec{font-size:13px;letter-spacing:.08em;color:var(--muted);margin:24px 0 8px;
 .insights li::before{content:"";position:absolute;left:0;top:.65em;width:6px;height:6px;border-radius:50%;background:var(--muted)}
 .insights li.flag::before{background:var(--out)}
 .insights li.flag{color:var(--fg)}
+.help{margin-top:12px}.help summary{cursor:pointer;font-weight:700}.help ul{margin-top:10px}
 .badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--unk-soft);color:var(--unk);vertical-align:1px}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap}
 .btn{font:inherit;font-size:14px;font-weight:500;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
@@ -339,7 +340,9 @@ function cycleInfo(){
   const last=eps[eps.length-1];
   if(!last)return{eps,cyc,recent,avgC,avgL,none:true};
   const next=addD(last.start,avgC);
-  return{eps,cyc,recent,avgC,avgL,last,next,day:diff(last.start,T)+1,toNext:diff(T,next),inPeriod:T>=last.start&&T<=last.end,guessed:!recent.length};
+  // 誤差範圍：最近週期的標準差（至少 2 天），資料少於 2 個週期時不顯示
+  const sd=recent.length>=2?Math.max(2,Math.round(Math.sqrt(avg(recent.map(c=>(c-avgC)**2))))):null;
+  return{eps,cyc,recent,avgC,avgL,sd,last,next,day:diff(last.start,T)+1,toNext:diff(T,next),inPeriod:T>=last.start&&T<=last.end,guessed:!recent.length};
 }
 function predictedSet(ci){
   const set=new Set();if(ci.none)return set;
@@ -372,13 +375,18 @@ function insights(ci){
   if(longP.length)out.push({flag:true,t:"有 "+longP.length+" 次經期超過 7 天。如果經常這樣，建議就醫檢查。"});
   const severe=ci.eps.filter(e=>{for(let d=e.start;d<=e.end;d=addD(d,1))if((getDay(dkey(d)).sym||[]).includes("經痛很嚴重"))return true;return false}).length;
   if(severe>=2)out.push({flag:true,t:"有 "+severe+" 次經期記了「經痛很嚴重」。痛到影響上課或需要吃止痛藥才撐得住，可以到保健中心或婦產科諮詢。"});
-  if(ci.toNext<-7)out.push({flag:true,t:"已經比預估晚了 "+(-ci.toNext)+" 天。"});
+  const heavyEp=ci.eps.slice(-6).filter(e=>{let n=0;for(let d=e.start;d<=e.end;d=addD(d,1))if(getDay(dkey(d)).flow==="heavy")n++;return n>=3}).length;
+  if(heavyEp>=2)out.push({flag:true,t:"最近有 "+heavyEp+" 次經期「量多」3 天以上。如果一、兩個小時就要換一片、有比十元硬幣大的血塊，或常覺得頭暈、喘、很累，可能是經血過多或貧血，建議到婦產科檢查。"});
+  if(ci.toNext<-7)out.push({flag:true,t:"已經比預估晚了 "+(-ci.toNext)+" 天。有懷孕的可能時，可以先用驗孕試紙確認；連續三個月沒有來，建議到婦產科檢查。"});
   const by={period:[],pre:[],other:[]};
   for(const[k,v]of Object.entries(HD.days))if(v.mood)by[phaseOf(k,ci)].push(v.mood);
   const a={period:avg(by.period),pre:avg(by.pre),other:avg(by.other)};
   if(a.pre!=null&&a.other!=null&&by.pre.length>=3&&a.other-a.pre>=0.7)
     out.push({t:"經前一週的心情平均 "+a.pre.toFixed(1)+" 分，比其他日子低 "+(a.other-a.pre).toFixed(1)+" 分。下次預估日前一週，可以少排一點硬仗。"});
   else if(by.pre.length<3)out.push({t:"心情紀錄再多幾天，就能看出它跟週期有沒有關係。"});
+  // 最近 14 天心情：很差／不太好超過一半，提醒可以求助
+  const T=today0();let low=0;for(let i=0;i<14;i++){const m=getDay(dkey(addD(T,-i))).mood;if(m&&m<=2)low++}
+  if(low>=7)out.push({flag:true,mood:true,t:"最近兩週有 "+low+" 天心情「很差」或「不太好」。如果低落一直持續、影響上課或睡眠，可以找學校的學生心理輔導中心聊聊；想馬上有人陪你說話，可以打安心專線 1925（24 小時、免付費）。"});
   return out;
 }
 
@@ -463,7 +471,7 @@ function viewToday(){
       h("div",{class:"day"},h("span",{},"週期第"),h("b",{},String(ci.day)),h("span",{},"天"+(ci.inPeriod?"・經期中":""))),
       h("div",{class:"next"},
         ci.inPeriod?"預計 "+md(addD(ci.last.start,Math.max(ci.avgL,diff(ci.last.start,T)+1)-1))+" 左右結束":late?"比預估晚了 "+(-ci.toNext)+" 天":"預計 "+md(ci.next)+"（週"+WK[ci.next.getDay()]+"）來",
-        h("small",{},ci.inPeriod?"下次預計 "+md(ci.next):late?"預估日是 "+md(ci.next)+"，壓力、作息改變都可能讓月經延後":"還有 "+ci.toNext+" 天"+(ci.toNext<=7?"，已進入經前一週":""))));
+        h("small",{},ci.inPeriod?"下次預計 "+md(ci.next):late?"預估日是 "+md(ci.next)+"，壓力、作息改變都可能讓月經延後":"還有 "+ci.toNext+" 天"+(ci.toNext<=7?"，已進入經前一週":"")+(ci.sd?"。依你過去的週期，可能提早或延後約 "+ci.sd+" 天":""))));
     // 週期條：經期／一般／經前一週，標出今天
     const L=Math.max(ci.avgC,ci.day),pw=ci.avgL/L*100,ww=Math.min(7,ci.avgC-ci.avgL)/L*100;
     const pos=Math.min(100,(ci.day-.5)/L*100);
@@ -491,8 +499,35 @@ function viewToday(){
   const review=h("div",{class:"card"},
     h("ul",{class:"insights"},...ins.map(x=>h("li",{class:x.flag?"flag":""},x.t))),
     h("p",{class:"note"},"這段由固定規則在你的手機上產生，資料不會上傳。這不是醫療診斷。"));
-  show(demoBanner(),hero,h("h2",{class:"sec"},"快速紀錄"),quick,h("h2",{class:"sec"},near?"補給提醒":"補給地圖"),supply,h("h2",{class:"sec"},"我的回顧"),review,h("h2",{class:"sec"},"資料與隱私"),dataCard());
+  show(demoBanner(),hero,h("h2",{class:"sec"},"快速紀錄"),quick,h("h2",{class:"sec"},near?"補給提醒":"補給地圖"),supply,h("h2",{class:"sec"},"我的回顧"),review,helpCard(),h("h2",{class:"sec"},"資料與隱私"),dataCard());
   function refreshTodayHero(){const y=scrollY;viewToday();scrollTo(0,y)}
+}
+function helpCard(){
+  return h("details",{class:"card help"},h("summary",{},"需要協助時"),
+    h("ul",{class:"insights"},
+      h("li",{class:"flag"},"大量出血到頭暈、快昏倒，或肚子劇烈疼痛：請直接到急診，或打 119。"),
+      h("li",{},"經痛、經血量、週期不規律：可以到學校保健中心或婦產科門診諮詢，看診時可以帶「就醫摘要」（在下方「資料與隱私」）。"),
+      h("li",{},"心情低落、壓力大：學校的學生心理輔導中心可以預約晤談；想馬上有人陪你說話，可以打安心專線 1925（24 小時、免付費）。")));
+}
+function doctorSummary(){
+  const ci=cycleInfo();if(ci.none)return"目前還沒有經期紀錄。";
+  const fmt=d=>d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate();
+  const L=["好朋友 Pal 就醫摘要（"+fmt(today0())+" 產生，本人自行記錄，僅供看診參考）",""];
+  L.push("平均週期："+(ci.recent.length?ci.avgC+" 天（最近 "+ci.recent.length+" 個週期，"+Math.min(...ci.recent)+"–"+Math.max(...ci.recent)+" 天）":"資料不足"));
+  L.push("平均經期："+ci.avgL+" 天","最近一次月經開始："+fmt(ci.last.start),"","最近幾次經期：");
+  ci.eps.slice(-6).forEach((e,i,a)=>{
+    let heavy=0;const sym={};
+    for(let d=e.start;d<=e.end;d=addD(d,1)){const v=getDay(dkey(d));if(v.flow==="heavy")heavy++;(v.sym||[]).forEach(x=>sym[x]=(sym[x]||0)+1)}
+    const nx=a[i+1];
+    L.push("・"+fmt(e.start)+"–"+fmt(e.end)+"，"+e.len+" 天"+(nx?"，週期 "+diff(e.start,nx.start)+" 天":"")+(heavy?"，量多 "+heavy+" 天":"")+(Object.keys(sym).length?"，症狀："+Object.entries(sym).map(([k,n])=>k+(n>1?"×"+n:"")).join("、"):""));
+  });
+  const fl=insights(ci).filter(x=>x.flag&&!x.mood).map(x=>x.t);
+  if(fl.length)L.push("","系統提醒：",...fl.map(t=>"・"+t));
+  return L.join("\n");
+}
+function copyOut(box,txt,okMsg){
+  const show=()=>{box.replaceChildren(h("p",{class:"note"},"無法自動複製，請長按下方文字全選後複製。"),h("textarea",{class:"out",readonly:""},txt));box.querySelector("textarea").select()};
+  try{navigator.clipboard.writeText(txt).then(()=>box.replaceChildren(h("p",{class:"saved"},okMsg),h("textarea",{class:"out",readonly:""},txt)),show)}catch(e){show()}
 }
 function dataCard(){
   const box=h("div",{});
@@ -505,9 +540,18 @@ function dataCard(){
     box.replaceChildren(h("p",{style:"margin:8px 0"},"確定要刪除這支手機上所有的經期與心情紀錄？刪除後無法復原。"),
       h("div",{class:"btnrow"},h("button",{class:"btn danger",onclick:()=>{HD={days:{},demo:false};saveH();route()}},"確定刪除"),h("button",{class:"btn",onclick:()=>box.replaceChildren()},"取消")));
   }},"刪除全部紀錄");
+  const doc=h("button",{class:"btn",onclick:()=>copyOut(box,doctorSummary(),"已複製就醫摘要，看診時可以給醫師看。")},"就醫摘要");
+  const imp=h("button",{class:"btn",onclick:()=>{
+    const ta=h("textarea",{class:"out",placeholder:"把之前「複製我的資料」得到的文字貼在這裡"}),msg=h("p",{class:"note"});
+    box.replaceChildren(ta,h("div",{class:"btnrow",style:"margin-top:8px"},h("button",{class:"btn",onclick:()=>{
+      let days;try{days=JSON.parse(ta.value).days}catch(e){}
+      if(!days||typeof days!=="object"||Array.isArray(days)||!Object.keys(days).every(k=>/^\d{4}-\d{2}-\d{2}$/.test(k))){msg.textContent="看不懂這段文字，請確認是完整複製的備份。";return}
+      HD={days:{...(HD.demo?{}:HD.days),...days},demo:false};saveH();route();
+    }},"匯入（同一天以備份為準）"),h("button",{class:"btn",onclick:()=>box.replaceChildren()},"取消")),msg);
+  }},"匯入備份");
   return h("div",{class:"card"},
-    h("p",{style:"margin:0"},"你的經期與心情紀錄只存在這支手機的瀏覽器裡，不會上傳。換手機前可以先複製備份。"),
-    h("div",{class:"btnrow",style:"margin-top:12px"},exp,del),box);
+    h("p",{style:"margin:0"},"你的經期與心情紀錄只存在這支手機的瀏覽器裡，不會上傳。換手機前可以先複製備份，到新手機用「匯入備份」貼上。看診時可以用「就醫摘要」整理最近幾次經期給醫師看。"),
+    h("div",{class:"btnrow",style:"margin-top:12px"},doc,exp,imp,del),box);
 }
 
 // ===== 經期 =====
